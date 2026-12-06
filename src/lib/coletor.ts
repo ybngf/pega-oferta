@@ -319,7 +319,8 @@ async function coletarPromobit(fonte: Fonte, marca: Marca): Promise<ResultadoCol
         pageProps?: {
           serverOffers?: { offers?: PromobitOffer[] };
           serverFeaturedOffers?: PromobitOffer[];
-          serverCoupons?: PromobitCoupon[];
+          // O Promobit mudou: serverCoupons agora e { coupons: [...], after } em vez de uma lista
+          serverCoupons?: PromobitCoupon[] | { coupons?: PromobitCoupon[] };
           coupons?: PromobitCoupon[];
           initialCoupons?: PromobitCoupon[];
         };
@@ -327,10 +328,15 @@ async function coletarPromobit(fonte: Fonte, marca: Marca): Promise<ResultadoCol
     };
 
     const pp = json.props?.pageProps || {};
+    const comoLista = (v: unknown): PromobitCoupon[] => {
+      if (Array.isArray(v)) return v as PromobitCoupon[];
+      const dentro = (v as { coupons?: unknown } | null | undefined)?.coupons;
+      return Array.isArray(dentro) ? (dentro as PromobitCoupon[]) : [];
+    };
     const cuponsPromobit: PromobitCoupon[] = [
-      ...(pp.serverCoupons || []),
-      ...(pp.coupons || []),
-      ...(pp.initialCoupons || []),
+      ...comoLista(pp.serverCoupons),
+      ...comoLista(pp.coupons),
+      ...comoLista(pp.initialCoupons),
     ];
     const brutas: PromobitOffer[] = [
       ...(pp.serverOffers?.offers || []),
