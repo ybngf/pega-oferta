@@ -2,6 +2,7 @@ import { tickPilotoAutomatico } from "./lib/automacao";
 import { getDbGrupos, rodadaDeEnvios } from "./lib/grupos";
 import { religarLinksSemLoja } from "./lib/religar-links";
 import { sincronizarMembrosCascata } from "./lib/cascata-membros";
+import { processarAgendadas } from "./lib/agendador";
 
 // Prepara grupos/nichos e liga as fontes por nicho na primeira vez
 try {
@@ -15,6 +16,7 @@ const g = globalThis as typeof globalThis & {
   __enviosTimer?: ReturnType<typeof setInterval>;
   __linksTimer?: ReturnType<typeof setInterval>;
   __membrosTimer?: ReturnType<typeof setInterval>;
+  __agendadorTimer?: ReturnType<typeof setInterval>;
 };
 
 // Busca de ofertas: no ritmo que a pessoa configurou
@@ -47,4 +49,15 @@ if (!g.__membrosTimer) {
   g.__membrosTimer = setInterval(() => {
     sincronizarMembrosCascata().catch(() => {});
   }, 120_000);
+}
+
+// Agendador de mensagens: de 30 em 30 segundos envia o que ja chegou na hora
+if (!g.__agendadorTimer) {
+  g.__agendadorTimer = setInterval(() => {
+    processarAgendadas()
+      .then((n) => {
+        if (n) console.log(`[agendador] ${n} mensagem(ns) agendada(s) enviada(s)`);
+      })
+      .catch(() => {});
+  }, 30_000);
 }
