@@ -132,9 +132,14 @@ export function getDbGrupos() {
  * voce mexeu na mao ficam como estao.
  */
 function reclassificarTudoUmaVez(db: ReturnType<typeof getDbV4>) {
-  const chave = "nichos_reclassificados_v4_falsos_positivos";
+  const chave = "nichos_reclassificados_v5_falsos_positivos";
   if (db.prepare("SELECT 1 FROM configuracoes WHERE chave = ?").get(chave)) return;
-  db.exec("UPDATE ofertas SET nichos = NULL");
+  // Recalcula aqui mesmo (sem deixar em branco): no deploy a versao antiga ainda roda por uns segundos
+  const ofertas = db
+    .prepare("SELECT o.id, o.titulo, COALESCE(f.nicho, '') AS nicho_fonte FROM ofertas o LEFT JOIN fontes f ON f.id = o.fonte_id")
+    .all() as Array<{ id: string; titulo: string; nicho_fonte: string }>;
+  const upd = db.prepare("UPDATE ofertas SET nichos = ? WHERE id = ?");
+  for (const o of ofertas) upd.run(classificarNichos(o.titulo, o.nicho_fonte).join(","), o.id);
   db.exec("DELETE FROM grupo_esteira WHERE status IN ('fila', 'descartada') AND manual = 0");
   db.prepare("INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, 'true')").run(chave);
 }
