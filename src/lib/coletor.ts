@@ -206,7 +206,14 @@ async function seguirAteALoja(url: string): Promise<string> {
 // com pausa curta; se ele bloquear, espera antes de tentar de novo.
 const PAUSA_ENTRE_LINKS_MS = 1200;
 const DESCANSO_SE_BLOQUEAR_MS = 15 * 60_000;
+const DESCANSO_MAXIMO_MS = 2 * 60 * 60_000;
 let promobitBloqueadoAte = 0;
+let bloqueiosSeguidosPromobit = 0;
+
+/** Ate quando o Promobit pediu para nao ser consultado (0 = liberado). */
+export function promobitBloqueadoAteMs(): number {
+  return promobitBloqueadoAte;
+}
 let filaLinksPromobit: Promise<unknown> = Promise.resolve();
 
 export const PROMOBIT_BLOQUEADO = "bloqueado" as const;
@@ -226,10 +233,17 @@ async function destinoDaOfertaPromobit(offerId: number): Promise<string | null |
       });
       clearTimeout(timer);
       if (res.status === 429 || res.status === 403) {
-        promobitBloqueadoAte = Date.now() + DESCANSO_SE_BLOQUEAR_MS;
+        // Cada bloqueio seguido dobra a espera (15, 30, 60, 120 min): insistir so prolonga o castigo
+        bloqueiosSeguidosPromobit++;
+        const espera = Math.min(
+          DESCANSO_SE_BLOQUEAR_MS * 2 ** (bloqueiosSeguidosPromobit - 1),
+          DESCANSO_MAXIMO_MS
+        );
+        promobitBloqueadoAte = Date.now() + espera;
         return PROMOBIT_BLOQUEADO;
       }
       if (!res.ok) return null;
+      bloqueiosSeguidosPromobit = 0;
       const html = await res.text();
       const destino =
         html.match(/\bl\s*=\s*'(https?:\/\/[^']+)'/)?.[1] ||
