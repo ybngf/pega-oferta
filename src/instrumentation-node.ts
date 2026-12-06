@@ -3,6 +3,7 @@ import { getDbGrupos, rodadaDeEnvios } from "./lib/grupos";
 import { religarLinksSemLoja } from "./lib/religar-links";
 import { sincronizarMembrosCascata } from "./lib/cascata-membros";
 import { processarAgendadas } from "./lib/agendador";
+import { completarFotosDasOfertas } from "./lib/completar-fotos";
 
 // Prepara grupos/nichos e liga as fontes por nicho na primeira vez
 try {
@@ -17,6 +18,7 @@ const g = globalThis as typeof globalThis & {
   __linksTimer?: ReturnType<typeof setInterval>;
   __membrosTimer?: ReturnType<typeof setInterval>;
   __agendadorTimer?: ReturnType<typeof setInterval>;
+  __fotosTimer?: ReturnType<typeof setInterval>;
 };
 
 // Busca de ofertas: no ritmo que a pessoa configurou
@@ -60,4 +62,11 @@ if (!g.__agendadorTimer) {
       })
       .catch(() => {});
   }, 30_000);
+}
+
+// Ofertas que entraram sem foto: procura a imagem do produto e grava
+if (!g.__fotosTimer) {
+  g.__fotosTimer = setInterval(() => {
+    completarFotosDasOfertas().catch(() => {});
+  }, 15_000);
 }
