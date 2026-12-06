@@ -17,7 +17,25 @@ export const ATRASO_MAXIMO_MS = 3 * 60 * 60_000;
 const ENVIANDO_TRAVADO_MS = 30 * 60_000;
 const PAUSA_ENTRE_GRUPOS_MS = [3_000, 6_000] as const;
 
-export type StatusAgendada = "agendada" | "enviando" | "enviada" | "parcial" | "erro" | "cancelada" | "perdida";
+export type StatusAgendada =
+  | "agendada"
+  | "enviando"
+  | "enviada"
+  | "parcial"
+  | "erro"
+  | "cancelada"
+  | "perdida"
+  // Modelos que se repetem: "recorrente" (ligado), "pausada" e "encerrada" (passou da data final)
+  | "recorrente"
+  | "pausada"
+  | "encerrada";
+
+/** Repeticao: dias da semana (0 = domingo ... 6 = sabado), horarios "HH:MM" e data final opcional (AAAA-MM-DD). */
+export interface Recorrencia {
+  dias: number[];
+  horarios: string[];
+  ate: string;
+}
 
 export interface DestinoAgendado {
   jid: string;
@@ -43,6 +61,10 @@ export interface MensagemAgendada {
   resultado: string;
   enviada_em: string;
   criado_em: string;
+  /** JSON da Recorrencia quando a mensagem se repete; vazio quando e envio unico. */
+  recorrencia: string;
+  /** Nas mensagens enviadas por um modelo recorrente: o id do modelo. */
+  origem_id: string;
 }
 
 let pronto = false;
@@ -64,6 +86,17 @@ export function getDbAgendador() {
     );
     CREATE INDEX IF NOT EXISTS idx_msg_agendadas_status ON mensagens_agendadas (status, enviar_em);
   `);
+  // Bancos criados antes da repeticao existir ganham as colunas novas
+  for (const coluna of [
+    "ALTER TABLE mensagens_agendadas ADD COLUMN recorrencia TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE mensagens_agendadas ADD COLUMN origem_id TEXT NOT NULL DEFAULT ''",
+  ]) {
+    try {
+      db.exec(coluna);
+    } catch {
+      /* coluna ja existe */
+    }
+  }
   pronto = true;
   return db;
 }
@@ -96,6 +129,80 @@ export function horarioLocalParaIso(local: string): string | null {
     return new Date(instante).toISOString();
   } catch {
     return null;
+  }
+}
+
+export function lerRecorrencia(texto: string): Recorrencia | null {
+  try {
+    const v = JSON.parse(texto) as Partial<Recorrencia>;
+    if (!v || !Array.isArray(v.dias) || !Array.isArray(v.horarios)) return null;
+    return { dias: v.dias.map(Number), horarios: v.horarios.map(String), ate: String(v.ate || "") };
+  } catch {
+    return null;
+  }
+}
+
+/** Data (AAAA-MM-DD) de um instante no relogio do Brasil. */
+function dataNoFuso(instante: number): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: FUSO_AGENDADOR,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(instante));
+}
+
+/** Proximo horario da repeticao depois de `depois` (ms), em ISO; null se nao ha mais nenhum. */
+export function proximaOcorrencia(rec: Recorrencia, depois: number): string | null {
+  const dias = new Set(rec.dias);
+  const horarios = [...rec.horarios].sort();
+  if (dias.size === 0 || horarios.length === 0) return null;
+  const [ano, mes, dia] = dataNoFuso(depois).split("-").map(Number) as [number, number, number];
+  for (let i = 0; i < 15; i++) {
+    const d = new Date(Date.UTC(ano, mes - 1, dia + i));
+    if (!dias.has(d.getUTCDay())) continue;
+    const dataTxt = d.toISOString().slice(0, 10);
+    if (rec.ate && dataTxt > rec.ate) return null;
+    for (const h of horarios) {
+      const iso = horarioLocalParaIso(`${dataTxt}T${h}`);
+      if (iso && new Date(iso).getTime() > depois) return iso;
+    }
+  }
+  return null;
+}
+
+/** Cria uma mensagem de envio unico a partir de um modelo recorrente (ela entra na fila normal). */
+export function criarEnvioDoModelo(modelo: MensagemAgendada, quandoIso: string): string {
+  const db = getDbAgendador();
+  const id = gerarId("agd");
+  db.prepare(
+    "INSERT INTO mensagens_agendadas (id, titulo, texto, imagem, destinos, enviar_em, status, criado_em, origem_id) VALUES (?, ?, ?, ?, ?, ?, 'agendada', ?, ?)"
+  ).run(id, modelo.titulo, modelo.texto, modelo.imagem, modelo.destinos, quandoIso, new Date().toISOString(), modelo.id);
+  return id;
+}
+
+/** Transforma os modelos recorrentes que chegaram na hora em mensagens da fila. */
+function expandirRecorrentes(agora: number): void {
+  const db = getDbAgendador();
+  const modelos = db
+    .prepare("SELECT * FROM mensagens_agendadas WHERE status = 'recorrente' AND enviar_em <= ?")
+    .all(new Date(agora).toISOString()) as unknown as MensagemAgendada[];
+  for (const m of modelos) {
+    const rec = lerRecorrencia(m.recorrencia);
+    const proxima = rec ? proximaOcorrencia(rec, agora) : null;
+    // Avanca o modelo primeiro e so cria o envio se ganhou a vez (nunca duplica)
+    const r = (
+      proxima
+        ? db
+            .prepare("UPDATE mensagens_agendadas SET enviar_em = ? WHERE id = ? AND status = 'recorrente' AND enviar_em = ?")
+            .run(proxima, m.id, m.enviar_em)
+        : db
+            .prepare("UPDATE mensagens_agendadas SET status = 'encerrada' WHERE id = ? AND status = 'recorrente' AND enviar_em = ?")
+            .run(m.id, m.enviar_em)
+    ) as { changes?: number | bigint };
+    if (!Number(r.changes)) continue;
+    // Horario que ficou para tras (servidor desligado): pula esse dia, nao manda promocao velha
+    if (agora - new Date(m.enviar_em).getTime() <= ATRASO_MAXIMO_MS) criarEnvioDoModelo(m, m.enviar_em);
   }
 }
 
@@ -171,6 +278,7 @@ export async function processarAgendadas(): Promise<number> {
   try {
     const db = getDbAgendador();
     const agora = Date.now();
+    expandirRecorrentes(agora);
 
     // Envio que o servidor deixou pela metade (reiniciou): nao repete, para ninguem receber duas vezes
     db.prepare(
