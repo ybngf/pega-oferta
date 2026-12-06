@@ -167,7 +167,7 @@ export const NICHOS: Nicho[] = [
   {
     id: "livros",
     nome: "Livros",
-    palavras: ["livro", "ebook", "e-book", "box!", "hq!", "manga!", "colecao"],
+    palavras: ["livro", "ebook", "e-book", "box de livros", "box livros", "hq!", "manga!", "colecao"],
     fontes: [promobit("livros-ebooks-e-ereaders", "Livros e eBooks")],
   },
   {
@@ -202,10 +202,24 @@ const PADROES = NICHOS.map((n) => ({
   }),
 }));
 
+/** "Moto G17", "Moto Edge"... e celular da Motorola, nao e moto. */
+const CELULAR_MOTOROLA = / moto (?:g|e|edge|razr)[a-z0-9+-]*(?= )/g;
+/** Palavras de mercado que tambem sao cor ou sabor de outros produtos (celular cafe, whey chocolate). */
+const COR_OU_SABOR = / (?:cafe(?= )|chocolate|vinho|capsula[a-z]*)/g;
+
+function porPadroes(t: string): string[] {
+  return PADROES.filter((p) => p.testes.some((re) => re.test(t))).map((p) => p.id);
+}
+
 /** Descobre os nichos de uma oferta pelo titulo (pode ser mais de um). */
 export function classificarNichos(titulo: string): string[] {
-  const t = normalizar(titulo);
-  return PADROES.filter((p) => p.testes.some((re) => re.test(t))).map((p) => p.id);
+  const t = normalizar(titulo).replace(CELULAR_MOTOROLA, " motorola");
+  const nichos = porPadroes(t);
+  // Se o produto ja e de outro assunto e so caiu em mercado por cor/sabor, tira mercado
+  if (nichos.includes("mercado") && nichos.length > 1 && !porPadroes(t.replace(COR_OU_SABOR, " ")).includes("mercado")) {
+    return nichos.filter((n) => n !== "mercado");
+  }
+  return nichos;
 }
 
 export function lerListaNichos(valor: string | null | undefined): string[] {

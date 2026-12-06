@@ -118,6 +118,7 @@ export function getDbGrupos() {
   pronto = true;
   ligarFontesDeNichoUmaVez(db);
   reclassificarNichosNovosUmaVez(db);
+  reclassificarTudoUmaVez(db);
   return db;
 }
 
@@ -125,6 +126,19 @@ export function getDbGrupos() {
  * Nicho novo no catalogo (ex.: Brinquedos): as ofertas ja classificadas ganham o nicho novo
  * se o titulo casar, uma vez so. Nao tira nicho de ninguem.
  */
+/**
+ * O classificador foi corrigido (Moto G, "cama box", cor cafe/chocolate/vinho): limpa os nichos
+ * salvos e as filas, pra tudo ser classificado e triado de novo. O que ja foi enviado e o que
+ * voce mexeu na mao ficam como estao.
+ */
+function reclassificarTudoUmaVez(db: ReturnType<typeof getDbV4>) {
+  const chave = "nichos_reclassificados_v3_falsos_positivos";
+  if (db.prepare("SELECT 1 FROM configuracoes WHERE chave = ?").get(chave)) return;
+  db.exec("UPDATE ofertas SET nichos = NULL");
+  db.exec("DELETE FROM grupo_esteira WHERE status IN ('fila', 'descartada') AND manual = 0");
+  db.prepare("INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, 'true')").run(chave);
+}
+
 function reclassificarNichosNovosUmaVez(db: ReturnType<typeof getDbV4>) {
   const chave = "nichos_reclassificados_v2_brinquedos";
   if (db.prepare("SELECT 1 FROM configuracoes WHERE chave = ?").get(chave)) return;
