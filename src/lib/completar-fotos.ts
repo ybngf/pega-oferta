@@ -90,7 +90,15 @@ export async function completarFotosDasOfertas(): Promise<{ achadas: number; ten
         achadas++;
         console.log(`[fotos] ${o.loja} "${o.titulo.slice(0, 50)}": foto achada (${f.origem})`);
       } else {
-        console.log(`[fotos] ${o.loja} "${o.titulo.slice(0, 50)}": sem foto (tentativa ${t.n + 1}/${MAX_TENTATIVAS})`);
+        // Sem foto em lugar nenhum: usa o cartao gerado pelo sistema (titulo, preco, loja, desconto)
+        const base = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/[/]+$/, "");
+        if (base) {
+          gravar.run(`${base}/oferta-card/${o.id}`, o.id);
+          achadas++;
+          console.log(`[fotos] ${o.loja} "${o.titulo.slice(0, 50)}": sem foto do produto, usando cartao gerado`);
+        } else {
+          console.log(`[fotos] ${o.loja} "${o.titulo.slice(0, 50)}": sem foto (NEXT_PUBLIC_APP_URL vazio)`);
+        }
       }
     }
     return { achadas, tentadas: candidatas.length };
