@@ -1,6 +1,7 @@
 import { tickPilotoAutomatico } from "./lib/automacao";
 import { getDbGrupos, rodadaDeEnvios } from "./lib/grupos";
 import { religarLinksSemLoja } from "./lib/religar-links";
+import { sincronizarMembrosCascata } from "./lib/cascata-membros";
 
 // Prepara grupos/nichos e liga as fontes por nicho na primeira vez
 try {
@@ -13,6 +14,7 @@ const g = globalThis as typeof globalThis & {
   __pilotoTimer?: ReturnType<typeof setInterval>;
   __enviosTimer?: ReturnType<typeof setInterval>;
   __linksTimer?: ReturnType<typeof setInterval>;
+  __membrosTimer?: ReturnType<typeof setInterval>;
 };
 
 // Busca de ofertas: no ritmo que a pessoa configurou
@@ -38,4 +40,11 @@ if (!g.__linksTimer) {
   g.__linksTimer = setInterval(() => {
     religarLinksSemLoja().catch(() => {});
   }, 60_000);
+}
+
+// Links em cascata: mantem a contagem de membros igual a do WhatsApp, pra o link saber quando um grupo encheu
+if (!g.__membrosTimer) {
+  g.__membrosTimer = setInterval(() => {
+    sincronizarMembrosCascata().catch(() => {});
+  }, 120_000);
 }

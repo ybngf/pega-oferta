@@ -54,13 +54,20 @@ export default function CascataPage() {
   const [membros, setMembros] = useState("0");
   const [limite, setLimite] = useState("1000");
 
-  const carregar = useCallback(async () => {
+  const carregar = useCallback(async (sincronizar = false) => {
     const [resCas, resWa] = await Promise.all([
-      fetch("/api/cascata"),
+      fetch(sincronizar ? "/api/cascata?sincronizar=1" : "/api/cascata"),
       fetch("/api/whatsapp/baileys").catch(() => null),
     ]);
-    const dCas = (await resCas.json()) as { grupos: GrupoCascata[] };
+    const dCas = (await resCas.json()) as { grupos: GrupoCascata[]; atualizados?: number };
     setGrupos(dCas.grupos || []);
+    if (sincronizar) {
+      setAviso(
+        dCas.atualizados
+          ? `Contagem de membros atualizada com o WhatsApp (${dCas.atualizados} grupo${dCas.atualizados > 1 ? "s" : ""}).`
+          : "Contagem de membros conferida com o WhatsApp: tudo igual."
+      );
+    }
 
     if (resWa && resWa.ok) {
       const dWa = (await resWa.json()) as { estado?: string; grupos?: GrupoWa[] };
@@ -164,7 +171,7 @@ export default function CascataPage() {
           <>
             <button
               type="button"
-              onClick={() => carregar()}
+              onClick={() => carregar(true)}
               className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-linha-forte bg-superficie px-4 text-sm font-semibold text-tinta transition hover:bg-rebaixo"
             >
               <RefreshCw className="h-4 w-4" />

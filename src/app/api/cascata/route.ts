@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { gerarId } from "@/lib/db";
 import { getDbV3, type GrupoCascata } from "@/lib/db-v3";
+import { sincronizarMembrosCascata } from "@/lib/cascata-membros";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const sincronizar = new URL(req.url).searchParams.get("sincronizar") === "1";
+  const alterados = sincronizar ? await sincronizarMembrosCascata(true) : 0;
   const db = getDbV3();
   const grupos = db
     .prepare("SELECT * FROM grupos_cascata ORDER BY campanha_slug ASC, ordem ASC")
@@ -14,7 +17,7 @@ export async function GET() {
     )
     .all() as unknown as Array<{ campanha_slug: string; utm_source: string; total: number }>;
 
-  return NextResponse.json({ grupos, utms });
+  return NextResponse.json({ grupos, utms, atualizados: alterados });
 }
 
 export async function POST(req: Request) {

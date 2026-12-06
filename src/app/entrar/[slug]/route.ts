@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { gerarId } from "@/lib/db";
 import { getDbV3, type GrupoCascata } from "@/lib/db-v3";
+import { sincronizarMembrosCascata } from "@/lib/cascata-membros";
 
 export async function GET(
   req: Request,
@@ -9,6 +10,9 @@ export async function GET(
   const { slug } = await context.params;
   const { searchParams } = new URL(req.url);
   const utmSource = (searchParams.get("utm_source") || "direto").slice(0, 40);
+
+  // Atualiza a contagem de membros em segundo plano (nao atrasa quem esta clicando)
+  void sincronizarMembrosCascata().catch(() => {});
 
   const db = getDbV3();
   const grupos = db
