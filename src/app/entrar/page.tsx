@@ -80,10 +80,6 @@ export default function EntrarPage() {
         <button type="submit" disabled={enviando} className="ac-botao">
           {enviando ? "Entrando..." : "Entrar no painel"}
         </button>
-
-        <p className="ac-linha-baixo">
-          Este painel tem uma conta só: a de quem instalou nesta máquina.
-        </p>
       </form>
     </TelaAcesso>
   );

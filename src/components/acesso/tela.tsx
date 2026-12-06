@@ -158,7 +158,6 @@ export function TelaAcesso({
     <div className="ac">
       <aside className="ac-equipe" aria-label="O que o Pega Oferta faz">
         <div>
-          <p className="ac-sobrelinha">Projeto aberto · grátis para sempre</p>
           <p className="ac-manchete font-display">
             Seus grupos de ofertas, tocados no piloto automático.
           </p>
@@ -178,10 +177,6 @@ export function TelaAcesso({
             );
           })}
         </ul>
-
-        <p className="ac-rodape-equipe">
-          Roda 100% no seu computador, com seus dados e suas tags de afiliado.
-        </p>
       </aside>
 
       <main className="ac-lado">
@@ -203,17 +198,6 @@ export function TelaAcesso({
           <div className="ac-corpo">{children}</div>
         </div>
 
-        <p className="ac-pedagio">
-          Grátis e aberto. O pedágio é seguir{" "}
-          <a href="https://x.com/mongarde_" target="_blank" rel="noreferrer">
-            @mongarde_
-          </a>{" "}
-          e{" "}
-          <a href="https://x.com/joaoedicao" target="_blank" rel="noreferrer">
-            @joaoedicao
-          </a>{" "}
-          no X.
-        </p>
       </main>
     </div>
   );
