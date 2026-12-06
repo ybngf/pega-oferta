@@ -24,6 +24,7 @@ import makeWASocket, {
   Browsers,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  downloadMediaMessage,
   isJidGroup,
   S_WHATSAPP_NET,
   useMultiFileAuthState,
@@ -127,6 +128,8 @@ interface MsgCache {
   jid: string;
   texto: string;
   timestampMs: number;
+  /** Baixa a foto da mensagem (so existe quando a mensagem veio com foto). */
+  baixarFoto?: () => Promise<Buffer | null>;
 }
 
 const logger = pino({ level: "silent" });
@@ -257,6 +260,29 @@ function detectarLojaRapida(texto: string): string {
   return "";
 }
 
+/** Se a mensagem tem foto, devolve uma funcao que baixa ela (ate 6 MB). */
+function criarBaixadorDeFoto(
+  sock: WASocket,
+  msg: { message?: object | null; key?: unknown }
+): (() => Promise<Buffer | null>) | undefined {
+  const m = msg.message as { imageMessage?: unknown } | null | undefined;
+  if (!m?.imageMessage) return undefined;
+  return async () => {
+    try {
+      const buf = (await downloadMediaMessage(
+        msg as Parameters<typeof downloadMediaMessage>[0],
+        "buffer",
+        {},
+        { logger, reuploadRequest: sock.updateMediaMessage }
+      )) as Buffer;
+      return buf.length > 0 && buf.length <= 6 * 1024 * 1024 ? buf : null;
+    } catch (e) {
+      console.log(`[whatsapp] ${agora()} nao consegui baixar a foto da mensagem: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    }
+  };
+}
+
 async function processarMensagemGrupoEspelhado(item: MsgCache) {
   if (processadosIds.has(item.id)) return;
   lembrarId(processadosIds, item.id);
@@ -286,11 +312,17 @@ async function processarMensagemGrupoEspelhado(item: MsgCache) {
     /\b[A-Z]{3,}[0-9]{1,}[A-Z0-9]*\b/.test(texto);
 
   if (temLink) {
+    let imagemBase64 = "";
+    if (item.baixarFoto) {
+      const foto = await item.baixarFoto();
+      if (foto) imagemBase64 = foto.toString("base64");
+    }
     await fetch(`${APP_URL}/api/v1/ofertas`, {
       method: "POST",
       headers: CABECALHOS_PAINEL,
       body: JSON.stringify({
         texto,
+        ...(imagemBase64 ? { imagem_base64: imagemBase64 } : {}),
         disparar: false,
         origem_label: origemLabel,
         criado_em: criadoEm,
@@ -622,6 +654,7 @@ async function conectarInstancia(id = "principal", nome?: string) {
           jid,
           texto,
           timestampMs: extrairTimestampMs(msg.messageTimestamp),
+          baixarFoto: criarBaixadorDeFoto(s, msg),
         };
         guardarNoHistorico(item);
         if (gruposEspelhados.has(jid)) {
@@ -662,6 +695,7 @@ async function conectarInstancia(id = "principal", nome?: string) {
           jid,
           texto,
           timestampMs: extrairTimestampMs(msg.messageTimestamp),
+          baixarFoto: criarBaixadorDeFoto(s, msg),
         };
         guardarNoHistorico(item);
         if (gruposEspelhados.has(jid)) {

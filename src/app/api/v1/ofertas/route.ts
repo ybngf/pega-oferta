@@ -7,6 +7,7 @@ import { dispararOferta } from "@/lib/disparador";
 import { registrarCupomAutomatico } from "@/lib/scraper-og";
 import { registrarPrecoHistorico } from "@/lib/db-v3";
 import { autenticarApiV1 } from "@/lib/api-tokens";
+import { salvarFotoDaOferta } from "@/lib/fotos-ofertas";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export async function POST(req: Request) {
     disparar?: boolean;
     origem_label?: string;
     imagem_url?: string;
+    imagem_base64?: string;
     criado_em?: string;
   };
 
@@ -54,7 +56,8 @@ export async function POST(req: Request) {
 
   const id = gerarId("ofr");
   const origemLabel = (body.origem_label || "").trim() || "API / Extensao";
-  const imagem = (body.imagem_url || "").trim() || parseada.imagem_url;
+  const fotoOriginal = body.imagem_base64 ? salvarFotoDaOferta(body.imagem_base64) : "";
+  const imagem = fotoOriginal || (body.imagem_url || "").trim() || parseada.imagem_url;
   const statusInicial = body.disparar ? "aprovada" : "nova";
 
   const criadoEm =
