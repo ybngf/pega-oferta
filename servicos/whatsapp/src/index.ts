@@ -763,29 +763,54 @@ async function urlPublica(url: string): Promise<boolean> {
 }
 /** Baixa a foto checando cada redirecionamento. null = nao baixa (manda so o texto). */
 async function baixarImagemSegura(url: string): Promise<Buffer | null> {
+  const falha = (motivo: string) => {
+    console.log(`[whatsapp] ${agora()} foto nao baixou (${motivo}): ${url.slice(0, 140)}`);
+    return null;
+  };
   let atual = url;
   for (let pulo = 0; pulo <= 5; pulo++) {
-    if (!(await urlPublica(atual))) return null;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15000);
-    try {
-      const r = await fetch(atual, { redirect: "manual", signal: ctrl.signal });
-      const local = r.headers.get("location");
-      if (r.status >= 300 && r.status < 400 && local) {
-        await r.body?.cancel().catch(() => {});
-        atual = new URL(local, atual).toString();
-        continue;
+    if (!(await urlPublica(atual))) return falha("endereco nao publico");
+    for (let tentativa = 1; tentativa <= 2; tentativa++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 15000);
+      try {
+        const r = await fetch(atual, {
+          redirect: "manual",
+          signal: ctrl.signal,
+          headers: {
+            "user-agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+            accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+            referer: new URL(atual).origin + "/",
+          },
+        });
+        const local = r.headers.get("location");
+        if (r.status >= 300 && r.status < 400 && local) {
+          await r.body?.cancel().catch(() => {});
+          atual = new URL(local, atual).toString();
+          break; // segue o redirecionamento no laco externo
+        }
+        if (!r.ok) {
+          await r.body?.cancel().catch(() => {});
+          if (tentativa === 1 && (r.status === 429 || r.status >= 500)) {
+            await new Promise((ok) => setTimeout(ok, 1500));
+            continue;
+          }
+          return falha(`HTTP ${r.status}`);
+        }
+        const tipo = r.headers.get("content-type") || "";
+        if (!tipo.startsWith("image/")) return falha(`tipo ${tipo || "desconhecido"}`);
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (buf.length === 0 || buf.length > 8 * 1024 * 1024) return falha(`tamanho ${buf.length}`);
+        return buf;
+      } catch (e) {
+        if (tentativa === 2) return falha(e instanceof Error ? e.message : "erro");
+      } finally {
+        clearTimeout(timer);
       }
-      if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/")) return null;
-      const buf = Buffer.from(await r.arrayBuffer());
-      return buf.length > 0 && buf.length <= 8 * 1024 * 1024 ? buf : null;
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
     }
   }
-  return null;
+  return falha("redirecionamentos demais");
 }
 
 const server = http.createServer(async (req, res) => {
