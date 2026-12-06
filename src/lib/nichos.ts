@@ -211,12 +211,13 @@ function porPadroes(t: string): string[] {
   return PADROES.filter((p) => p.testes.some((re) => re.test(t))).map((p) => p.id);
 }
 
-/** Descobre os nichos de uma oferta pelo titulo (pode ser mais de um). */
-export function classificarNichos(titulo: string): string[] {
+/** Descobre os nichos de uma oferta pelo titulo e pelo nicho da fonte (pode ser mais de um). */
+export function classificarNichos(titulo: string, nichoFonte = ""): string[] {
   const t = normalizar(titulo).replace(CELULAR_MOTOROLA, " motorola");
   const nichos = porPadroes(t);
+  if (nichoFonte && !nichos.includes(nichoFonte)) nichos.push(nichoFonte);
   // Se o produto ja e de outro assunto e so caiu em mercado por cor/sabor, tira mercado
-  if (nichos.includes("mercado") && nichos.length > 1 && !porPadroes(t.replace(COR_OU_SABOR, " ")).includes("mercado")) {
+  if (nichoFonte !== "mercado" && nichos.includes("mercado") && nichos.length > 1 && !porPadroes(t.replace(COR_OU_SABOR, " ")).includes("mercado")) {
     return nichos.filter((n) => n !== "mercado");
   }
   return nichos;

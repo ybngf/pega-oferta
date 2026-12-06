@@ -132,7 +132,7 @@ export function getDbGrupos() {
  * voce mexeu na mao ficam como estao.
  */
 function reclassificarTudoUmaVez(db: ReturnType<typeof getDbV4>) {
-  const chave = "nichos_reclassificados_v3_falsos_positivos";
+  const chave = "nichos_reclassificados_v4_falsos_positivos";
   if (db.prepare("SELECT 1 FROM configuracoes WHERE chave = ?").get(chave)) return;
   db.exec("UPDATE ofertas SET nichos = NULL");
   db.exec("DELETE FROM grupo_esteira WHERE status IN ('fila', 'descartada') AND manual = 0");
@@ -391,9 +391,7 @@ export function classificarOfertasPendentes(): number {
     .all() as Array<{ id: string; titulo: string; nicho_fonte: string }>;
   const upd = db.prepare("UPDATE ofertas SET nichos = ? WHERE id = ?");
   for (const p of pendentes) {
-    const nichos = new Set(classificarNichos(p.titulo));
-    if (p.nicho_fonte) nichos.add(p.nicho_fonte);
-    upd.run(Array.from(nichos).join(","), p.id);
+    upd.run(classificarNichos(p.titulo, p.nicho_fonte).join(","), p.id);
   }
   return pendentes.length;
 }
