@@ -60,7 +60,7 @@ export const NICHOS: Nicho[] = [
       "robo aspirador", "ventilador", "ar condicionado", "ar-condicionado", "maquina de lavar", "lava e seca",
       "lava-louca", "jogo de cama", "lencol", "toalha", "travesseiro", "edredom", "colchao", "sofa", "cadeira",
       "mesa!", "tapete", "cortina", "luminaria", "faqueiro", "talheres", "pote", "garrafa termica", "chaleira",
-      "sanduicheira", "mixer", "purificador", "ferro de passar",
+      "sanduicheira", "mixer", "purificador", "ferro de passar", "guarda-roupa", "guarda roupa",
     ],
     fontes: [
       promobit("eletrodomesticos", "Eletrodomésticos"),
@@ -76,7 +76,7 @@ export const NICHOS: Nicho[] = [
     palavras: [
       "perfume", "eau de", "colonia", "maquiagem", "batom", "base liquida", "rimel", "mascara de cilios",
       "shampoo", "condicionador", "creme", "hidratante", "protetor solar", "skin care", "serum", "secador",
-      "chapinha", "prancha", "escova rotativa", "barbeador", "aparador", "desodorante", "sabonete",
+      "chapinha", "prancha", "escova rotativa", "barbeador", "barbear", "aparador", "desodorante", "sabonete",
       "escova de dente", "creme dental", "boticario", "natura", "loreal", "nivea",
     ],
     fontes: [promobit("perfumes-e-beleza", "Perfumes e Beleza"), promobit("saude-e-higiene", "Saúde e Higiene")],

@@ -167,7 +167,7 @@ function separarChamadasUmaVez(db: ReturnType<typeof getDbV4>) {
 }
 
 function reclassificarNichosNovosUmaVez(db: ReturnType<typeof getDbV4>) {
-  const chave = "nichos_reclassificados_v2_brinquedos";
+  const chave = "nichos_reclassificados_v6_barbear_guarda_roupa";
   if (db.prepare("SELECT 1 FROM configuracoes WHERE chave = ?").get(chave)) return;
   const ofertas = db.prepare("SELECT id, titulo, nichos FROM ofertas WHERE nichos IS NOT NULL").all() as Array<{
     id: string;
