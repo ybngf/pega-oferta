@@ -761,8 +761,8 @@ async function coletarTelegramPublico(fonte: Fonte, marca: Marca, canal: string)
       INSERT INTO ofertas (
         id, marca_id, fonte_id, titulo, loja, preco, preco_antigo, desconto_pct,
         cupom, url_original, url_afiliado, imagem_url, hash_dedup, status,
-        cliques, exemplo, origem_label, texto_original, criado_em, enviada_em
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova', 0, 0, ?, ?, ?, NULL)
+        cliques, exemplo, origem_label, texto_original, criado_em, enviada_em, chamada
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova', 0, 0, ?, ?, ?, NULL, ?)
     `);
 
     for (const post of novos) {
@@ -799,7 +799,8 @@ async function coletarTelegramPublico(fonte: Fonte, marca: Marca, canal: string)
           oferta.hash_dedup,
           fonte.nome,
           post.texto.slice(0, 2000),
-          post.data ? new Date(post.data).toISOString() : new Date().toISOString()
+          post.data ? new Date(post.data).toISOString() : new Date().toISOString(),
+          oferta.chamada
         );
         if (oferta.cupom) registrarCupomAutomatico(oferta.cupom, oferta.loja, oferta.titulo);
         if (oferta.preco > 0) registrarPrecoHistorico(oferta.hash_dedup, oferta.preco);

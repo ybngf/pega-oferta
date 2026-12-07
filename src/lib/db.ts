@@ -53,6 +53,7 @@ export interface Oferta {
   cliques: number;
   exemplo: number;
   origem_label?: string;
+  chamada?: string;
   texto_original: string;
   criado_em: string;
   enviada_em: string | null;

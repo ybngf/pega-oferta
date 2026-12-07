@@ -8,7 +8,8 @@ import { lerRegrasRedes, type RegrasRedes } from "./regras-redes";
 /** Canais das outras redes entram na esteira como "buffer:<id do canal>" (ver lib/buffer). */
 const PREFIXO_REDE = "buffer:";
 import { detectarLoja, ehLojaOficial, linkDeLojaOficial, type LojaOficial } from "./afiliado";
-import { formatarMensagemOferta } from "./parser";
+import { formatarMensagemOferta, limparTituloOferta } from "./parser";
+import { separarChamada } from "./chamada";
 
 /** manual: a fila do grupo enche sozinha e voce manda. auto: manda sozinho no ritmo do grupo. */
 export type ModoGrupo = "manual" | "auto";
@@ -119,6 +120,7 @@ export function getDbGrupos() {
   ligarFontesDeNichoUmaVez(db);
   reclassificarNichosNovosUmaVez(db);
   reclassificarTudoUmaVez(db);
+  separarChamadasUmaVez(db);
   return db;
 }
 
@@ -141,6 +143,26 @@ function reclassificarTudoUmaVez(db: ReturnType<typeof getDbV4>) {
   const upd = db.prepare("UPDATE ofertas SET nichos = ? WHERE id = ?");
   for (const o of ofertas) upd.run(classificarNichos(o.titulo, o.nicho_fonte).join(","), o.id);
   db.exec("DELETE FROM grupo_esteira WHERE status IN ('fila', 'descartada') AND manual = 0");
+  db.prepare("INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, 'true')").run(chave);
+}
+
+/** Ofertas recentes do WhatsApp que entraram com a piada como titulo: poe o produto no lugar. */
+function separarChamadasUmaVez(db: ReturnType<typeof getDbV4>) {
+  const chave = "chamadas_separadas_v1";
+  if (db.prepare("SELECT 1 FROM configuracoes WHERE chave = ?").get(chave)) return;
+  const desde = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
+  const ofertas = db
+    .prepare("SELECT id, titulo, texto_original FROM ofertas WHERE fonte_id = 'api_v1' AND chamada = '' AND criado_em >= ?")
+    .all(desde) as Array<{ id: string; titulo: string; texto_original: string }>;
+  const upd = db.prepare("UPDATE ofertas SET titulo = ?, chamada = ?, nichos = ? WHERE id = ?");
+  const limparFila = db.prepare("DELETE FROM grupo_esteira WHERE oferta_id = ? AND status IN ('fila', 'descartada') AND manual = 0");
+  for (const o of ofertas) {
+    const { chamada, produto } = separarChamada(o.texto_original);
+    // so mexe se o titulo ainda e a propria chamada (nao foi editado na mao)
+    if (!chamada || limparTituloOferta(o.titulo).toLowerCase() !== chamada.toLowerCase()) continue;
+    upd.run(produto, chamada, classificarNichos(produto).join(","), o.id);
+    limparFila.run(o.id);
+  }
   db.prepare("INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, 'true')").run(chave);
 }
 

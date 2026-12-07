@@ -1,3 +1,4 @@
+import { separarChamada } from "./chamada";
 import {
   converterLinkAfiliado,
   desencurtarUrl,
@@ -16,6 +17,7 @@ export { extrairPrecos };
 
 export interface OfertaParseada {
   titulo: string;
+  chamada: string;
   loja: LojaDetectada;
   preco: number;
   preco_antigo: number | null;
@@ -196,6 +198,7 @@ export function formatarMensagemOferta(
     cupom: string;
     url_afiliado: string;
     imagem_url: string;
+    chamada?: string;
   },
   template: string,
   extras?: { marca?: string; vitrine?: string }
@@ -243,6 +246,12 @@ export function formatarMensagemOferta(
 
   // Processa linha por linha: se uma linha continha variaveis opcionais que ficaram vazias, remove a linha inteira para nao deixar lixo visual
   const linhas = template.split(/\r?\n/);
+  // A chamada (piada) vai logo acima do nome do produto, mesmo em modelo sem {{chamada}}
+  mapa["{{chamada}}"] = limparTituloOferta(oferta.chamada || "");
+  if (mapa["{{chamada}}"] && !template.includes("{{chamada}}")) {
+    const posTitulo = linhas.findIndex((l) => l.includes("{{titulo}}"));
+    linhas.splice(Math.max(0, posTitulo), 0, "*{{chamada}}*", "");
+  }
   const saida: string[] = [];
   for (const linha of linhas) {
     const varsNaLinha = linha.match(/\{\{[a-z_]+\}\}/g) || [];
@@ -268,7 +277,8 @@ export async function parsearTextoOferta(
   const meta = urlExpandida ? await extrairMetadadosUrl(urlExpandida) : { imagemUrl: "", tituloPagina: "" };
   const { preco, precoAntigo, descontoPct } = extrairPrecos(textoBruto);
   const cupom = extrairCupom(textoBruto);
-  const tituloExtraido = extrairTitulo(textoBruto);
+  const { chamada, produto } = separarChamada(textoBruto);
+  const tituloExtraido = produto || extrairTitulo(textoBruto);
   const titulo = tituloExtraido === "Oferta sem titulo" && meta.tituloPagina ? meta.tituloPagina.slice(0, 140) : tituloExtraido;
 
   const conv = urlExpandida
@@ -280,6 +290,7 @@ export async function parsearTextoOferta(
   const preview = formatarMensagemOferta(
     {
       titulo,
+      chamada,
       loja: conv.loja,
       preco,
       preco_antigo: precoAntigo,
@@ -293,6 +304,7 @@ export async function parsearTextoOferta(
 
   return {
     titulo,
+    chamada,
     loja: conv.loja,
     preco,
     preco_antigo: precoAntigo,
