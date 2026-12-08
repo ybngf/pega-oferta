@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { EnderecoBloqueado, fetchSeguro } from "./rede-segura";
 import { linkCurtoDeLojaNaPagina } from "./botao-loja";
+import { produtoDoHtmlDaVitrineML } from "./vitrine-ml";
 import { linkAwin, lojaAwinDoProduto, lojaDoLinkAwin, publisherDoLinkAwin } from "./awin";
 import type { Marca } from "./db";
 
@@ -119,7 +120,7 @@ export function ehPaginaDeProduto(url: string): boolean {
   const loja = hostDeLoja(hostDoLink(url));
   if (!loja) return false;
   if (loja === "amazon") return /\/(dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}/i.test(url);
-  if (loja === "mercadolivre") return /\/p\/MLB\d+|MLB-?\d{7,}/i.test(url) && !ehVitrineML(url);
+  if (loja === "mercadolivre") return /\/p\/MLB\d+|\/up\/MLBU\d+|MLB-?\d{7,}/i.test(url) && !ehVitrineML(url);
   if (loja === "shopee") return /-i\.\d+\.\d+|\/product\/\d+\/\d+/.test(url);
   return /\/item\/\d+\.html/.test(url);
 }
@@ -200,6 +201,7 @@ function produtoUnicoNoHtml(html: string): string | null {
   const padroes: Array<[RegExp, (m: RegExpMatchArray) => [string, string]]> = [
     [/https?:\/\/(?:www\.)?amazon\.com\.br\/(?:[^"'\s<>]*\/)?(?:dp|gp\/product)\/([A-Z0-9]{10})/gi, (m) => [`amz:${m[1].toUpperCase()}`, `https://www.amazon.com.br/dp/${m[1].toUpperCase()}`]],
     [/https?:\/\/(?:www\.)?mercadolivre\.com\.br\/[^"'\s<>?#]*\/p\/(MLB\d+)/gi, (m) => [`ml:${m[1]}`, m[0]]],
+    [/https?:\/\/(?:www\.)?mercadolivre\.com\.br\/[^"'\s<>?#]*\/up\/(MLBU\d+)/gi, (m) => [`ml:${m[1]}`, m[0]]],
     [/https?:\/\/produto\.mercadolivre\.com\.br\/(MLB-\d+)[^"'\s<>?#]*/gi, (m) => [`ml:${m[1]}`, m[0]]],
     [/https?:\/\/(?:www\.)?shopee\.com\.br\/[^"'\s<>?#]*-i\.(\d+)\.(\d+)/gi, (m) => [`shp:${m[2]}`, m[0]]],
     [/https?:\/\/(?:[a-z]{2,3}\.)?aliexpress\.com\/item\/(\d+)\.html/gi, (m) => [`ali:${m[1]}`, m[0]]],
@@ -211,24 +213,6 @@ function produtoUnicoNoHtml(html: string): string | null {
     }
   }
   return achados.size === 1 ? Array.from(achados.values())[0] : null;
-}
-
-/**
- * Link de afiliado do ML (meli.la, mercadolivre.com/sec) de outra pessoa abre a VITRINE dela
- * (/social/<perfil>?matt_tool=<tag dela>), nao o produto. A vitrine traz o produto em destaque
- * no card "card-featured": pega o link limpo do produto, sem a tag de ninguem.
- */
-function produtoDoHtmlDaVitrineML(htmlBruto: string): string | null {
-  const html = htmlBruto.replace(/\\u002F/gi, "/");
-  // So o card "card-featured" diz qual produto o link divulga. Sem ele (produto acabou, link
-  // de vitrine geral), NAO chuta: o carrossel da vitrine muda a cada acesso e mandaria o produto errado.
-  const inicio = html.indexOf('"id":"card-featured"');
-  if (inicio < 0) return null;
-  const trecho = html.slice(inicio, inicio + 40000);
-  const m =
-    trecho.match(/"url":"(?:https?:\/\/)?((?:www\.)?mercadolivre\.com\.br\/[^"?#]*\/p\/MLB\d+)/i) ||
-    trecho.match(/"url":"(?:https?:\/\/)?((?:produto|www)\.mercadolivre\.com\.br\/MLB-\d+[^"?#]*)/i);
-  return m ? `https://${m[1]}` : null;
 }
 
 export async function produtoDaVitrineML(urlVitrine: string): Promise<string | null> {
