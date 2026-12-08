@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { EnderecoBloqueado, fetchSeguro } from "./rede-segura";
+import { linkCurtoDeLojaNaPagina } from "./botao-loja";
 import type { Marca } from "./db";
 
 export type LojaDetectada =
@@ -259,7 +260,8 @@ export async function desencurtarUrl(urlInicial: string): Promise<string> {
     }
     if (ehVitrineML(atual)) return produtoDoHtmlDaVitrineML(r.html) || atual;
     if (!r.html) return atual;
-    const proximo = proximoPuloNoHtml(r.html, atual) || produtoUnicoNoHtml(r.html);
+    const proximo =
+      proximoPuloNoHtml(r.html, atual) || produtoUnicoNoHtml(r.html) || linkCurtoDeLojaNaPagina(r.html);
     if (!proximo || proximo === atual) return atual;
     atual = proximo;
   }
