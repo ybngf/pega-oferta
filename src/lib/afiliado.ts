@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { EnderecoBloqueado, fetchSeguro } from "./rede-segura";
 import { linkCurtoDeLojaNaPagina } from "./botao-loja";
+import { linkAwin, lojaAwinDoProduto, lojaDoLinkAwin, publisherDoLinkAwin } from "./awin";
 import type { Marca } from "./db";
 
 export type LojaDetectada =
@@ -98,6 +99,7 @@ export function linkDeLojaOficial(url: string | null | undefined): boolean {
   const u = (url || "").trim();
   const host = hostDoLink(u);
   if (!host) return false;
+  if (lojaDoLinkAwin(u)) return true;
   if (/^s\.shopee\.com\.br$/.test(host)) return true;
   if (/^s\.click\.aliexpress\.com$/.test(host)) return /\/deep_link\.htm/i.test(u);
   if (!hostDeLoja(host)) return false;
@@ -127,6 +129,7 @@ export function ehPaginaDeProduto(url: string): boolean {
  * segue mais: a loja as vezes joga robo pra pagina de erro (ex.: shopee.com.br/unsupported.html).
  */
 export function chegouNaLoja(url: string): boolean {
+  if (lojaAwinDoProduto(url)) return true;
   const host = hostDoLink(url);
   if (!hostDeLoja(host)) return false;
   if (/^(s\.shopee\.|shope\.ee|shp\.ee|s\.click\.aliexpress\.)/.test(host)) return false;
@@ -403,6 +406,10 @@ export function converterLinkAfiliado(
   try {
     const u = new URL(urlExpandida);
 
+    // Loja vendida pela Awin (ex.: Nike): monta o link com o seu Publisher ID
+    const doAwin = linkAwin(urlExpandida, tagValida(marca.awin_id));
+    if (doAwin) return { urlAfiliado: doAwin, loja: "awin", convertido: true };
+
     // Limpa parametros de rastreio de terceiros
     const remover = [
       "tag",
@@ -529,7 +536,7 @@ export function linkCurtoShopee(url: string): boolean {
  */
 export function linkComTagDoUsuario(
   url: string | null | undefined,
-  marca: Pick<Marca, "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id"> | null | undefined,
+  marca: Pick<Marca, "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id" | "awin_id"> | null | undefined,
   opcoes: { shopeeApiAtiva: boolean; urlOriginal?: string | null }
 ): boolean {
   if (!url || !marca) return false;
@@ -540,6 +547,11 @@ export function linkComTagDoUsuario(
     return false;
   }
   const loja = detectarLoja(url);
+
+  if (loja === "awin") {
+    const id = tagValida(marca.awin_id).replace(/\D/g, "");
+    return Boolean(id) && Boolean(lojaDoLinkAwin(url)) && publisherDoLinkAwin(url) === id;
+  }
 
   if (loja === "amazon") {
     const tag = tagValida(marca.amazon_tag);

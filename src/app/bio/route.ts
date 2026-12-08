@@ -3,6 +3,7 @@ import { ARROBA_X, REDES } from "@/lib/redes";
 import { getDb, type Oferta } from "@/lib/db";
 import { lerModeloArte } from "@/lib/arte-story";
 import { limparTituloOferta } from "@/lib/parser";
+import { lojaDoLinkAwin } from "@/lib/awin";
 import { CODIGO_BIO, JID_BIO, codigoPara, lerLinkProprio, linkProprioAtivo, registrarClique } from "@/lib/link-proprio";
 import { linkDoDestino } from "@/lib/rastreio";
 import { aparelhoDoUa, ehRobo, lojaDoLink } from "@/lib/rastreio-link";
@@ -80,7 +81,7 @@ export async function GET(req: Request) {
     .map((o, i) => {
       const titulo = limparTituloOferta(o.titulo) || o.titulo;
       const temAntigo = Boolean(o.preco_antigo && o.preco_antigo > o.preco);
-      const loja = NOME_LOJA[o.loja] || "loja";
+      const loja = lojaDoLinkAwin(o.url_afiliado)?.nome || NOME_LOJA[o.loja] || "loja";
       return `<li class="card">
   <a class="foto" href="${esc(linkSeguro(links.get(o.id) || o.url_afiliado))}" rel="sponsored noopener" tabindex="-1" aria-hidden="true">
     ${o.imagem_url && /^https:/.test(o.imagem_url) ? `<img src="${esc(o.imagem_url)}" alt="" ${i > 3 ? 'loading="lazy"' : ""}>` : `<span class="sem-foto">${esc(loja)}</span>`}

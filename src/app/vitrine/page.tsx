@@ -3,6 +3,7 @@ import { REDES } from "@/lib/redes";
 import { getConfigOperacao, getDb, type Oferta } from "@/lib/db";
 import { getDbV3, isMenorPrecoHistorico, type Cupom } from "@/lib/db-v3";
 import { formatarMoeda, NOMES_LOJAS, type LojaDetectada } from "@/lib/afiliado";
+import { lojaDoLinkAwin } from "@/lib/awin";
 import { VitrineCupons } from "@/components/vitrine-cupons";
 import { ArrowUpRight, Flame, Tag, TrendingDown } from "lucide-react";
 
@@ -94,7 +95,7 @@ export default function VitrinePage() {
                     )}
                     <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
                       <span className="rounded-full bg-black/75 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
-                        {NOMES_LOJAS[(o.loja as LojaDetectada) || "outra"] || o.loja}
+                        {lojaDoLinkAwin(o.url_afiliado)?.nome || NOMES_LOJAS[(o.loja as LojaDetectada) || "outra"] || o.loja}
                       </span>
                       {o.desconto_pct && (
                         <span className="rounded-full bg-fogo px-2.5 py-0.5 font-mono text-[11px] font-bold text-white">

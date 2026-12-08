@@ -9,6 +9,7 @@ import {
   type LojaDetectada,
 } from "./afiliado";
 import type { Marca } from "./db";
+import { lojaDoLinkAwin } from "./awin";
 import { extrairMetadadosUrl } from "./scraper-og";
 import { finalizarLinkAfiliado } from "./shopee-api";
 import { extrairPrecos } from "./preco";
@@ -204,6 +205,7 @@ export function formatarMensagemOferta(
   extras?: { marca?: string; vitrine?: string }
 ): string {
   const nomeLoja =
+    lojaDoLinkAwin(oferta.url_afiliado)?.nome ||
     NOMES_LOJAS[(oferta.loja as LojaDetectada) || "outra"] || oferta.loja;
 
   const temAntigo = Boolean(

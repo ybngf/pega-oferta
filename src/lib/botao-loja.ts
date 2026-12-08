@@ -5,7 +5,7 @@
  */
 
 const LINK_CURTO_DE_LOJA =
-  /\bhref=["'](https?:\/\/(?:www\.)?(?:link\.amazon|amzn\.to|a\.co|meli\.la|mercadoli[vb]re\.com(?:\.br)?\/sec|shope\.ee|shp\.ee|s\.shopee\.com\.br|s\.click\.aliexpress\.com)\/[^"'\s<>]+)["']/gi;
+  /\bhref=["'](https?:\/\/(?:www\.)?(?:link\.amazon|amzn\.to|a\.co|meli\.la|mercadoli[vb]re\.com(?:\.br)?\/sec|shope\.ee|shp\.ee|s\.shopee\.com\.br|s\.click\.aliexpress\.com|(?:www\.)?awin1\.com(?=\/cread\.php))\/[^"'\s<>]+)["']/gi;
 
 /** O link curto de loja da pagina, so quando ha UM (com mais de um nao da pra saber qual e o produto). */
 export function linkCurtoDeLojaNaPagina(html: string): string | null {

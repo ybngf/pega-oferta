@@ -16,6 +16,7 @@ import {
   extrairHashDedup,
   type LojaDetectada,
 } from "./afiliado";
+import { lojaAwinDoProduto, lojaDoLinkAwin } from "./awin";
 import { extrairCupom, extrairPrecos, limparTituloOferta, parsearTextoOferta } from "./parser";
 import { extrairMetadadosUrl, registrarCupomAutomatico } from "./scraper-og";
 import { registrarPrecoHistorico } from "./db-v3";
@@ -283,10 +284,12 @@ export async function linkDaLojaComTag(destino: string, marca: Marca): Promise<L
 
   // So loja oficial (Amazon, Mercado Livre, Shopee, AliExpress). Site qualquer nao entra.
   const loja = detectarLoja(final);
-  if (!ehLojaOficial(loja)) return null;
+  if (!ehLojaOficial(loja) && !lojaAwinDoProduto(final)) return null;
   // Link curto da Shopee que nao abriu ate o produto: e o link do agregador (comissao dele). Descarta.
   if (linkCurtoShopee(final)) return null;
   const conv = await finalizarLinkAfiliado(converterLinkAfiliado(final, marca), final);
+  // Loja da Awin sem o seu Publisher ID salvo: nao ha como dar comissao
+  if (!ehLojaOficial(loja) && !lojaDoLinkAwin(conv.urlAfiliado)) return null;
   return { urlLoja: final, urlAfiliado: conv.urlAfiliado, loja: conv.loja };
 }
 
@@ -773,7 +776,7 @@ async function coletarTelegramPublico(fonte: Fonte, marca: Marca, canal: string)
         continue;
       }
       // So link oficial de loja (Amazon, Mercado Livre, Shopee, AliExpress)
-      if (!ehLojaOficial(oferta.loja) || !passaNosFiltros(oferta.titulo, oferta.preco, marca)) {
+      if ((!ehLojaOficial(oferta.loja) && !lojaDoLinkAwin(oferta.url_afiliado)) || !passaNosFiltros(oferta.titulo, oferta.preco, marca)) {
         res.filtradas++;
         continue;
       }
@@ -946,7 +949,7 @@ export async function coletarFonteRss(fonte: Fonte): Promise<ResultadoColeta> {
 
       const conv = await finalizarLinkAfiliado(converterLinkAfiliado(urlExpandida, marca), urlExpandida);
       // So link oficial de loja (Amazon, Mercado Livre, Shopee, AliExpress)
-      if (!ehLojaOficial(conv.loja)) {
+      if (!ehLojaOficial(conv.loja) && !lojaDoLinkAwin(conv.urlAfiliado)) {
         res.filtradas++;
         if (typeof liberarRss === "function") liberarRss();
         continue;
