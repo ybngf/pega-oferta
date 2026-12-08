@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { CAPA_PADRAO, ehRoboDePrevia, enderecoPublico, paginaDePrevia } from "@/lib/previa-link";
 import { gerarId } from "@/lib/db";
 import { getDbV3, type GrupoCascata } from "@/lib/db-v3";
 import { sincronizarMembrosCascata } from "@/lib/cascata-membros";
@@ -10,6 +11,16 @@ export async function GET(
   const { slug } = await context.params;
   const { searchParams } = new URL(req.url);
   const utmSource = (searchParams.get("utm_source") || "direto").slice(0, 40);
+
+  // Robo montando a previa do link: mostra titulo e imagem, sem contar clique
+  if (ehRoboDePrevia(req.headers.get("user-agent"))) {
+    return paginaDePrevia({
+      titulo: "BugAlerta Ofertas: grupo grátis no WhatsApp",
+      descricao: "Promoções, cupons e erros de preço com o link direto para comprar. Toque para entrar.",
+      imagem: `${enderecoPublico()}${CAPA_PADRAO}`,
+      caminho: `/entrar/${encodeURIComponent(slug)}`,
+    });
+  }
 
   // Atualiza a contagem de membros em segundo plano (nao atrasa quem esta clicando)
   void sincronizarMembrosCascata().catch(() => {});

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { getDb } from "@/lib/db";
+import { ehRoboDePrevia, previaDaOferta } from "@/lib/previa-link";
 import { destinoDoCodigo, registrarClique } from "@/lib/link-proprio";
 import { aparelhoDoUa, ehRobo } from "@/lib/rastreio-link";
 
@@ -16,6 +18,12 @@ export async function GET(req: Request, context: { params: Promise<{ codigo: str
   const url = destinoDoCodigo(codigo);
   if (!url) return new NextResponse("Esse link expirou ou não existe.", { status: 404 });
   const ua = req.headers.get("user-agent") || "";
+  if (ehRoboDePrevia(ua)) {
+    const oferta = getDb()
+      .prepare("SELECT o.id, o.titulo, o.preco FROM links_curtos l JOIN ofertas o ON o.id = l.oferta_id WHERE l.codigo = ?")
+      .get(codigo) as { id: string; titulo: string; preco: number } | undefined;
+    if (oferta) return previaDaOferta(oferta, `/l/${codigo}`);
+  }
   if (!ehRobo(ua)) {
     const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || (req.headers.get("x-forwarded-for") || "").split(",").pop()?.trim() || "";
     try {

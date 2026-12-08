@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb, type Oferta } from "@/lib/db";
+import { ehRoboDePrevia, previaDaOferta } from "@/lib/previa-link";
 
 export async function GET(
   req: Request,
@@ -14,6 +15,8 @@ export async function GET(
   if (!oferta || !oferta.url_afiliado) {
     return NextResponse.redirect(new URL("/vitrine", req.url));
   }
+
+  if (ehRoboDePrevia(req.headers.get("user-agent"))) return previaDaOferta(oferta, `/ir/${oferta.id}`);
 
   db.prepare("UPDATE ofertas SET cliques = cliques + 1 WHERE id = ?").run(id);
   return NextResponse.redirect(oferta.url_afiliado, { status: 302 });

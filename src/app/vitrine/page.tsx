@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { REDES } from "@/lib/redes";
 import { getConfigOperacao, getDb, type Oferta } from "@/lib/db";
 import { getDbV3, isMenorPrecoHistorico, type Cupom } from "@/lib/db-v3";
 import { formatarMoeda, NOMES_LOJAS, type LojaDetectada } from "@/lib/afiliado";
@@ -152,6 +153,17 @@ export default function VitrinePage() {
           </div>
         )}
       </main>
+
+      <footer className="border-t border-linha">
+        <nav aria-label="Redes sociais" className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 py-4 text-sm text-tinta-3 sm:px-6">
+          <span>Siga o BugAlerta:</span>
+          {REDES.map((r) => (
+            <a key={r.url} href={r.url} target="_blank" rel="me noopener noreferrer" className="inline-flex min-h-[44px] items-center font-semibold text-tinta-2 underline">
+              {r.nome}
+            </a>
+          ))}
+        </nav>
+      </footer>
     </div>
   );
 }

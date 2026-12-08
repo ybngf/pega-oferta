@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getDbV3 } from "@/lib/db-v3";
+import { REDES } from "@/lib/redes";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,6 @@ export const dynamic = "force-dynamic";
  */
 
 const MARCA = "Promobugs";
-const INSTAGRAM = "promobugsofc";
 /** Link em cascata do grupo geral (campanha "promobugs"). */
 const SLUG_GERAL = "promobugs";
 
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     locale: "pt_BR",
     siteName: MARCA,
   },
-  twitter: { card: "summary_large_image", title: `${MARCA} · Grupos de ofertas`, description: "Grupos grátis de ofertas no WhatsApp, um para cada assunto." },
+  twitter: { card: "summary_large_image", site: "@bugalerta", title: `${MARCA} · Grupos de ofertas`, description: "Grupos grátis de ofertas no WhatsApp, um para cada assunto." },
 };
 
 const link = (slug: string) => `/entrar/${slug}?utm_source=landing`;
@@ -233,12 +233,15 @@ export default function GruposPage() {
             Alguns links são de afiliado: o preço para você é o mesmo e podemos receber uma pequena comissão. Preços,
             cupons e disponibilidade mudam a qualquer momento e valem só no momento da publicação.
           </p>
-          <p>
-            {MARCA} · Instagram{" "}
-            <a href={`https://instagram.com/${INSTAGRAM}`} className="font-semibold text-tinta-2 underline" rel="noreferrer">
-              @{INSTAGRAM}
-            </a>
-          </p>
+          <nav aria-label="Redes sociais" className="flex flex-wrap items-center gap-x-4 text-sm">
+            <span>Siga o BugAlerta:</span>
+            {REDES.map((r) => (
+              <a key={r.url} href={r.url} target="_blank" rel="me noopener noreferrer" className="inline-flex min-h-[44px] items-center font-semibold text-tinta-2 underline">
+                {r.nome}
+              </a>
+            ))}
+          </nav>
+          <p>{MARCA}</p>
         </div>
       </footer>
 

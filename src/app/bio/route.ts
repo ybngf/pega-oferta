@@ -1,3 +1,5 @@
+import { enderecoPublico } from "@/lib/previa-link";
+import { ARROBA_X, REDES } from "@/lib/redes";
 import { getDb, type Oferta } from "@/lib/db";
 import { lerModeloArte } from "@/lib/arte-story";
 import { limparTituloOferta } from "@/lib/parser";
@@ -103,6 +105,13 @@ export async function GET(req: Request) {
 <title>${esc(nome)} · ofertas dos stories</title>
 <meta name="description" content="As ofertas que passaram nos stories de ${esc(nome)}.">
 <meta name="theme-color" content="${cor}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(nome)} · ofertas dos stories">
+<meta property="og:description" content="As ofertas que passaram nos stories de ${esc(nome)}.">
+<meta property="og:image" content="${esc(enderecoPublico())}/og-bugalerta.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="${ARROBA_X}">
+<meta name="twitter:image" content="${esc(enderecoPublico())}/og-bugalerta.png">
 <style>
   :root { --cor: ${cor}; --fundo: #f6f3ee; --tinta: #1c1917; --tinta-2: #57534e; --linha: #e7e1d8; }
   @media (prefers-color-scheme: dark) { :root { --fundo: #141210; --tinta: #f5f1ea; --tinta-2: #a8a29e; --linha: #2a2622; } .card { background: #1d1a17 !important; } }
@@ -132,6 +141,8 @@ export async function GET(req: Request) {
   .cupom span { color: var(--cor); font-weight: 700; }
   .ir { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: auto; border-radius: 12px; background: var(--cor); color: #fff; font-weight: 700; text-decoration: none; font-size: 14px; }
   .ir:active { transform: scale(.98); }
+  nav { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 18px; padding: 0 20px 8px; font-size: 14px; color: var(--tinta-2); }
+  nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--tinta); font-weight: 700; }
   .vazio { text-align: center; color: var(--tinta-2); padding: 48px 24px; }
   footer { text-align: center; color: var(--tinta-2); font-size: 12px; padding: 0 20px max(28px, env(safe-area-inset-bottom)); }
 </style>
@@ -143,6 +154,7 @@ export async function GET(req: Request) {
   <p>${ofertas.length ? `As ${ofertas.length} ofertas que passaram nos stories` : "Ofertas dos stories"}</p>
 </header>
 ${ofertas.length ? `<ul>${cards}</ul>` : `<p class="vazio">Nenhuma oferta nos stories desta semana. Volte mais tarde.</p>`}
+<nav aria-label="Redes sociais"><span>Siga o BugAlerta:</span>${REDES.map((r) => `<a href="${r.url}" target="_blank" rel="me noopener">${r.nome}</a>`).join("")}</nav>
 <footer>Preços e estoque podem mudar a qualquer momento. Contém links de afiliado.</footer>
 <script>
 document.addEventListener("click", function (e) {
