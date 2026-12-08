@@ -1,4 +1,5 @@
 import { gerarId } from "./db";
+import { CUPOM_NA_PAGINA } from "./cupom";
 import { fetchSeguro } from "./rede-segura";
 import { getDbV3 } from "./db-v3";
 
@@ -125,7 +126,7 @@ export function registrarCupomAutomatico(
   tituloOferta: string
 ) {
   const limpo = codigo.trim().toUpperCase();
-  if (!limpo || limpo.length < 4) return;
+  if (!limpo || limpo.length < 4 || limpo === CUPOM_NA_PAGINA.toUpperCase()) return;
   const db = getDbV3();
 
   const existe = db

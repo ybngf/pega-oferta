@@ -18,6 +18,7 @@ import {
 } from "./afiliado";
 import { lojaAwinDoProduto, lojaDoLinkAwin } from "./awin";
 import { extrairCupom, extrairPrecos, limparTituloOferta, parsearTextoOferta } from "./parser";
+import { CUPOM_NA_PAGINA } from "./cupom";
 import { extrairMetadadosUrl, registrarCupomAutomatico } from "./scraper-og";
 import { registrarPrecoHistorico } from "./db-v3";
 import { fetchSeguro } from "./rede-segura";
@@ -771,7 +772,7 @@ async function coletarTelegramPublico(fonte: Fonte, marca: Marca, canal: string)
     for (const post of novos) {
       const oferta = await parsearTextoOferta(post.texto, marca);
       // Recado, enquete, sorteio: sem preco e sem cupom nao e oferta
-      if (oferta.preco <= 0 && !oferta.cupom) {
+      if (oferta.preco <= 0 && (!oferta.cupom || oferta.cupom === CUPOM_NA_PAGINA)) {
         res.filtradas++;
         continue;
       }
@@ -924,7 +925,7 @@ export async function coletarFonteRss(fonte: Fonte): Promise<ResultadoColeta> {
       let imagem = extrairImagemXml(bloco);
 
       // Noticia nao e oferta: sem preco e sem cupom nao entra na fila
-      if (preco <= 0 && !cupom) {
+      if (preco <= 0 && (!cupom || cupom === CUPOM_NA_PAGINA)) {
         res.filtradas++;
         continue;
       }

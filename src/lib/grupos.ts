@@ -1,4 +1,5 @@
 import { gerarId, getConfigOperacao, expirarOfertasAntigas } from "./db";
+import { CUPOM_NA_PAGINA } from "./cupom";
 import { getDbV4, salvarConfigAutomacao } from "./db-v4";
 import { FONTES_GERAIS, NICHOS, NICHOS_POR_ID, classificarNichos, lerListaNichos } from "./nichos";
 import { dentroDaJanela, dispararOfertaEmGrupos, inicioDoDiaISO } from "./disparador";
@@ -462,7 +463,7 @@ export function motivoDescarte(g: GrupoAuto, o: OfertaTriagem, regras?: RegrasRe
     const daOferta = (o.nichos || "").split(",").filter(Boolean);
     if (!daOferta.some((n) => g.nichos.includes(n))) return "Fora do nicho do grupo";
   }
-  if (!(o.preco > 0) && !o.cupom) return "Sem preço";
+  if (!(o.preco > 0) && (!o.cupom || o.cupom === CUPOM_NA_PAGINA)) return "Sem preço";
   const desconto = Number(o.desconto_pct) || 0;
   if (g.desconto_min > 0 && desconto < g.desconto_min) return `Desconto ${desconto}% (mínimo ${g.desconto_min}%)`;
   if (g.preco_min > 0 && o.preco < g.preco_min) return `Abaixo de R$ ${g.preco_min}`;
