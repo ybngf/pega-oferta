@@ -10,7 +10,11 @@ export interface LojaAwin {
   mid: string;
 }
 
-export const LOJAS_AWIN: readonly LojaAwin[] = [{ nome: "Nike", dominio: "nike.com.br", mid: "17652" }];
+/**
+ * Vazia ate a Awin aprovar a conta em algum programa: link sem aprovacao nao paga comissao.
+ * Para ligar a Nike depois da aprovacao: { nome: "Nike", dominio: "nike.com.br", mid: "17652" }
+ */
+export const LOJAS_AWIN: readonly LojaAwin[] = [];
 
 /** Parametros de rastreio de quem divulgou antes. O resto (cor, tamanho) e do produto. */
 const RASTREIO = /^(utm_|aw|sv|gclid$|fbclid$|srsltid$|clickref$|gbraid$|wbraid$)/i;
@@ -25,15 +29,15 @@ function lerUrl(valor: string | null | undefined): URL | null {
 }
 
 /** A pagina e de uma loja da Awin? */
-export function lojaAwinDoProduto(url: string | null | undefined): LojaAwin | null {
+export function lojaAwinDoProduto(url: string | null | undefined, lojas = LOJAS_AWIN): LojaAwin | null {
   const host = lerUrl(url)?.hostname.toLowerCase();
   if (!host) return null;
-  return LOJAS_AWIN.find((l) => host === l.dominio || host.endsWith(`.${l.dominio}`)) || null;
+  return lojas.find((l) => host === l.dominio || host.endsWith(`.${l.dominio}`)) || null;
 }
 
 /** Link da Awin para o produto com o Publisher ID informado, ou null se nao der para montar. */
-export function linkAwin(urlProduto: string, publisher: string | null | undefined): string | null {
-  const loja = lojaAwinDoProduto(urlProduto);
+export function linkAwin(urlProduto: string, publisher: string | null | undefined, lojas = LOJAS_AWIN): string | null {
+  const loja = lojaAwinDoProduto(urlProduto, lojas);
   const id = (publisher || "").replace(/\D/g, "");
   const produto = lerUrl(urlProduto);
   if (!loja || !id || !produto) return null;
@@ -45,10 +49,10 @@ export function linkAwin(urlProduto: string, publisher: string | null | undefine
 }
 
 /** Link da Awin de uma loja conhecida, apontando para o site dela mesma. */
-export function lojaDoLinkAwin(url: string | null | undefined): LojaAwin | null {
+export function lojaDoLinkAwin(url: string | null | undefined, lojas = LOJAS_AWIN): LojaAwin | null {
   const u = lerUrl(url);
   if (!u || !/^(www\.)?awin1\.com$/i.test(u.hostname) || u.pathname !== "/cread.php") return null;
-  const loja = lojaAwinDoProduto(u.searchParams.get("ued"));
+  const loja = lojaAwinDoProduto(u.searchParams.get("ued"), lojas);
   return loja && loja.mid === u.searchParams.get("awinmid") ? loja : null;
 }
 
