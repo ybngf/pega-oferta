@@ -208,16 +208,16 @@ export default function FontesPage() {
     },
     {
       id: "mercadolivre",
-      nome: "Mercado Livre Afiliados & API",
+      nome: "Mercado Livre Afiliados",
       logo: "/logos/mercadolivre-oficial.png",
-      lojas: "Mercado Livre Brasil (Busca & Catálogo)",
-      status: "Documentação oficial",
+      lojas: "Mercado Livre Brasil (somente a sua tag)",
+      status: "Sem busca automática",
       conectada: false,
-      endpoint: "https://api.mercadolibre.com/sites/MLB/search",
+      endpoint: "",
       docUrl: "https://developers.mercadolivre.com.br/pt_br/api-docs-pt-br",
       docLabel: "Docs Mercado Livre Developers",
       descricao:
-        "Consulte catálogo e ofertas do MLB combinando com sua tag matt_tool da Central de Afiliados do Mercado Livre.",
+        "O painel não busca ofertas direto no Mercado Livre. Elas chegam pelos grupos, canais e sites que você acompanha e saem com a sua tag. Não há chave de API para colocar aqui.",
       acao: "link" as const,
     },
     {
@@ -809,9 +809,11 @@ export default function FontesPage() {
                   </div>
                   <p className="mt-2 text-[11px] font-semibold text-tinta-3">{api.lojas}</p>
                   <p className="mt-2 text-xs leading-relaxed text-tinta-2">{api.descricao}</p>
-                  <div className="mt-3 rounded-[8px] border border-linha bg-fundo px-2.5 py-1.5 font-mono text-[10px] text-tinta-3 break-all">
-                    {api.endpoint}
-                  </div>
+                  {api.endpoint && (
+                    <div className="mt-3 rounded-[8px] border border-linha bg-fundo px-2.5 py-1.5 font-mono text-[10px] text-tinta-3 break-all">
+                      {api.endpoint}
+                    </div>
+                  )}
                 </div>
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-linha pt-3">
                   <a
