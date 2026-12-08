@@ -18,9 +18,13 @@ export function parseNumeroBR(str: string): number {
 const FRETE =
   "frete(?:[ \\t]*[:=-])?(?:[ \\t]+(?!(?:gr[aá]tis|gratuito|free|incluso|inclu[ií]do)(?![A-Za-zÀ-ÿ0-9]))[A-Za-zÀ-ÿ0-9/]+){0,4}[ \\t]*[:=-]?[ \\t]*";
 
-/** Valores que nao sao o preco do produto: parcela, frete, minimo de compra, cashback. */
+/** Valor do desconto escrito depois do numero: "R$ 5 OFF", "R$ 5 de desconto", "R$ 10 de cashback". */
+const VALOR_DE_DESCONTO =
+  /R\$\s*\d[\d.,]*[ \t]*[*_~]*[ \t]*(?:off|de[ \t]+desconto|de[ \t]+cashback)(?![A-Za-zÀ-ÿ])/gi;
+
+/** Valores que nao sao o preco do produto: parcela, frete, minimo de compra, cupom, cashback. */
 const VALOR_QUE_NAO_E_PRECO = new RegExp(
-  `(?:\\d{1,2}\\s*x\\s*(?:de\\s*)?|parcelas?\\s+de\\s*|${FRETE}|acima\\s+de\\s*|compras?\\s+(?:a\\s+partir\\s+)?de\\s*|m[ií]nimo\\s+(?:de\\s*)?|cashback\\s+(?:de\\s*)?|economi[az]e?\\s+(?:de\\s*)?)R\\$\\s*[\\d.,]+`,
+  `(?:\\d{1,2}\\s*x\\s*(?:de\\s*)?|parcelas?\\s+de\\s*|${FRETE}|acima\\s+de\\s*|compras?\\s+(?:a\\s+partir\\s+)?de\\s*|m[ií]nimo\\s+(?:de\\s*)?|(?:cupom|desconto)\\s+de\\s*[*_~]*|cashback\\s+(?:de\\s*)?|economi[az]e?\\s+(?:de\\s*)?)R\\$\\s*[\\d.,]+`,
   "gi"
 );
 
@@ -31,7 +35,7 @@ export function extrairPrecos(texto: string): {
   precoAntigo: number | null;
   descontoPct: number | null;
 } {
-  const limpo = texto.replace(VALOR_QUE_NAO_E_PRECO, " ");
+  const limpo = texto.replace(VALOR_DE_DESCONTO, " ").replace(VALOR_QUE_NAO_E_PRECO, " ");
   const comDesconto = (preco: number, antigo: number | null) => ({
     preco,
     precoAntigo: antigo && antigo > preco ? antigo : null,

@@ -39,6 +39,22 @@ const casos = [
 
   // Minimo de compra do frete gratis nao e preco
   ["Fone R$ 59,90 (frete grátis acima de R$ 79)", 59.9, null],
+
+  // Valor do cupom/desconto nao e o preco (caso do perfume publicado por R$ 5)
+  ["Perfume R$ 189,90\nUse o cupom de R$ 5: PELEILUMINADA", 189.9, null],
+  ["Perfume R$ 189,90\nCupom R$ 5 OFF: PELEILUMINADA", 189.9, null],
+  ["Perfume R$ 189,90 *R$ 5* off no app", 189.9, null],
+  ["Perfume R$ 189,90 + R$ 5,00 de desconto no cupom", 189.9, null],
+  ["Perfume R$ 189,90 com desconto de R$ 20", 189.9, null],
+  ["Perfume R$ 189,90 e ganhe R$ 10 de cashback", 189.9, null],
+  ["Perfume por 189\nCupom R$ 5 OFF", 0, null],
+  ["De R$ 250 por R$ 189,90 com R$ 20 OFF", 189.9, 250],
+
+  // Preco com cupom continua sendo preco
+  ["Perfume com cupom: R$ 159,00", 159, null],
+  ["Perfume no cupom por R$ 159", 159, null],
+  ["Perfume R$ 159 com cupom", 159, null],
+  ["Pacote R$ 99 Office 365", 99, null],
 ];
 
 for (const [mensagem, preco, precoAntigo] of casos) {
