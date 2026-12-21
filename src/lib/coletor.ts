@@ -22,7 +22,14 @@ import { CUPOM_NA_PAGINA } from "./cupom";
 import { extrairMetadadosUrl, registrarCupomAutomatico } from "./scraper-og";
 import { registrarPrecoHistorico } from "./db-v3";
 import { fetchSeguro } from "./rede-segura";
-import { finalizarLinkAfiliado } from "./shopee-api";
+import { consultaShopee, credenciaisShopee, finalizarLinkAfiliado } from "./shopee-api";
+import {
+  consultaProdutosShopee,
+  lerProdutosShopee,
+  lerUrlFonteShopee,
+  passaNosFiltrosShopee,
+  type ConfigShopee,
+} from "./shopee-ofertas";
 import { ehFonteDeTerceiro, fontesTerceirosLiberadas } from "./termos";
 import { canalTelegramDaUrl, lerPostsDaPrevia, urlPreviaTelegram } from "./telegram-publico";
 
@@ -719,6 +726,110 @@ async function coletarPechinchou(fonte: Fonte, marca: Marca): Promise<ResultadoC
   }
 }
 
+/** Quantas ofertas novas uma fonte da Shopee traz por rodada (nao enche a esteira de uma vez). */
+const MAX_NOVAS_SHOPEE = 10;
+
+/** A busca da Shopee falha de vez em quando ("System Error") e funciona na tentativa seguinte. */
+async function consultaShopeeComTentativas(query: string, cred: NonNullable<ReturnType<typeof credenciaisShopee>>) {
+  let r = await consultaShopee<unknown>(query, cred);
+  for (let tentativa = 1; tentativa < 5 && !r.ok && /system error|\b10000\b/i.test(r.erro); tentativa++) {
+    await new Promise((ok) => setTimeout(ok, 1200 * tentativa));
+    r = await consultaShopee<unknown>(query, cred);
+  }
+  return r;
+}
+
+/**
+ * Shopee Ofertas: busca produtos na Open API de afiliados da Shopee. Vem com preco, desconto,
+ * vendas, nota e o link de afiliado da SUA conta, entao nao precisa trocar tag.
+ */
+async function coletarShopeeOfertas(fonte: Fonte, marca: Marca, cfg: ConfigShopee): Promise<ResultadoColeta> {
+  const db = getDb();
+  const res: ResultadoColeta = {
+    fonte_id: fonte.id,
+    fonte_nome: fonte.nome,
+    lidas: 0,
+    novas: 0,
+    duplicadas: 0,
+    filtradas: 0,
+    cupons: 0,
+  };
+  const cred = credenciaisShopee();
+  if (!cred) {
+    res.erro = "Coloque o AppID e a Secret da Shopee em Contas de Afiliado para buscar ofertas.";
+    return res;
+  }
+
+  try {
+    const insertStmt = db.prepare(`
+      INSERT INTO ofertas (
+        id, marca_id, fonte_id, titulo, loja, preco, preco_antigo, desconto_pct,
+        cupom, url_original, url_afiliado, imagem_url, hash_dedup, status,
+        cliques, exemplo, origem_label, texto_original, criado_em, enviada_em
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova', 0, 0, ?, ?, ?, NULL)
+    `);
+
+    for (let pagina = 1; pagina <= 3 && res.novas < MAX_NOVAS_SHOPEE; pagina++) {
+      const r = await consultaShopeeComTentativas(consultaProdutosShopee(cfg, pagina, 50), cred);
+      if (!r.ok) {
+        res.erro = r.erro;
+        break;
+      }
+      const produtos = lerProdutosShopee(r.data);
+      if (!produtos.length) break;
+      res.lidas += produtos.length;
+
+      for (const p of produtos) {
+        if (res.novas >= MAX_NOVAS_SHOPEE) break;
+        const titulo = limparTituloOferta(p.titulo).slice(0, 140);
+        if (!titulo || !passaNosFiltrosShopee(p, cfg) || !passaNosFiltros(titulo, p.preco, marca)) {
+          res.filtradas++;
+          continue;
+        }
+        // Mesmo hash das ofertas da Shopee que chegam por grupos: o produto nao repete
+        const hashDedup = `shopee:${p.id}`;
+        if (jaExisteRecente(hashDedup, titulo, p.linkProduto)) {
+          res.duplicadas++;
+          continue;
+        }
+        const liberar = reservarDedup(hashDedup, titulo);
+        try {
+          insertStmt.run(
+            gerarId("ofr"),
+            marca.id,
+            fonte.id,
+            titulo,
+            "shopee",
+            p.preco,
+            p.precoAntigo,
+            p.desconto > 0 ? p.desconto : null,
+            "",
+            p.linkProduto,
+            p.linkAfiliado,
+            p.imagem,
+            hashDedup,
+            p.loja ? `Shopee · ${p.loja}` : "Shopee",
+            `${titulo} — Shopee`.slice(0, 300),
+            new Date().toISOString()
+          );
+          registrarPrecoHistorico(hashDedup, p.preco);
+          res.novas++;
+        } finally {
+          liberar();
+        }
+      }
+    }
+
+    db.prepare(
+      "UPDATE fontes SET ultima_coleta = ?, total_coletadas = total_coletadas + ? WHERE id = ?"
+    ).run(new Date().toISOString(), res.novas, fonte.id);
+    return res;
+  } catch (err) {
+    res.erro = err instanceof Error ? err.message : "Erro ao buscar ofertas na Shopee.";
+    return res;
+  }
+}
+
 /** Ultima leitura de cada canal do Telegram: no maximo uma por minuto, mesmo com o coletor de 20s. */
 const ultimaLeituraTelegram = new Map<string, number>();
 const INTERVALO_TELEGRAM_MS = 60_000;
@@ -863,6 +974,10 @@ export async function coletarFonteRss(fonte: Fonte): Promise<ResultadoColeta> {
   }
   if (/pechinchou\.com\.br/i.test(fonte.url)) {
     return coletarPechinchou(fonte, marca);
+  }
+  const cfgShopee = lerUrlFonteShopee(fonte.url);
+  if (cfgShopee) {
+    return coletarShopeeOfertas(fonte, marca, cfgShopee);
   }
   if (/api\.awin\.com\/publisher\//i.test(fonte.url)) {
     return coletarAwinPromotions(fonte, marca);

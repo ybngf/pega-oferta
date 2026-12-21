@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { Gaveta } from "@/components/ui/gaveta";
 import { FONTES_GERAIS, NICHOS } from "@/lib/nichos";
+import { urlFonteShopee, type LojasShopee, type OrdemShopee } from "@/lib/shopee-ofertas";
 
 const COR_NICHO: Record<string, string> = {
   tech: "#1E293B", celulares: "#0284C7", games: "#4F46E5", casa: "#B45309", beleza: "#DB2777",
@@ -144,6 +145,7 @@ export default function FontesPage() {
   // Gavetas
   const [gavetaGrupos, setGavetaGrupos] = useState(false);
   const [gavetaAwin, setGavetaAwin] = useState(false);
+  const [gavetaShopee, setGavetaShopee] = useState(false);
   const [gavetaRss, setGavetaRss] = useState(false);
   const [gavetaExtensao, setGavetaExtensao] = useState(false);
   const [abaBiblioteca, setAbaBiblioteca] = useState<"gratuitas" | "apis" | "ferramentas">("gratuitas");
@@ -158,6 +160,17 @@ export default function FontesPage() {
   const [awinToken, setAwinToken] = useState("");
   const [awinConectada, setAwinConectada] = useState(false);
   const [salvandoAwin, setSalvandoAwin] = useState(false);
+
+  // Fonte de ofertas da Shopee (Open API de afiliados)
+  const [shopeeChave, setShopeeChave] = useState<boolean | null>(null);
+  const [shopeeNome, setShopeeNome] = useState("Shopee · Ofertas");
+  const [shopeeBusca, setShopeeBusca] = useState("");
+  const [shopeeOrdem, setShopeeOrdem] = useState<OrdemShopee>("vendas");
+  const [shopeeDesconto, setShopeeDesconto] = useState("30");
+  const [shopeeVendas, setShopeeVendas] = useState("500");
+  const [shopeeNota, setShopeeNota] = useState("4.5");
+  const [shopeeLojas, setShopeeLojas] = useState<LojasShopee>("boas");
+  const [salvandoShopee, setSalvandoShopee] = useState(false);
 
   // Novo feed RSS
   const [rssNome, setRssNome] = useState("");
@@ -183,14 +196,14 @@ export default function FontesPage() {
       nome: "Shopee Affiliate Open API",
       logo: "/logos/shopee.svg",
       lojas: "Shopee Brasil (Ofertas + Comissões Extra)",
-      status: "Documentação oficial",
-      conectada: false,
+      status: shopeeChave ? "Chave conectada" : "Falta a chave",
+      conectada: Boolean(shopeeChave),
       endpoint: "https://open-api.affiliate.shopee.com.br/graphql",
       docUrl: "https://affiliate.shopee.com.br/",
       docLabel: "Portal Shopee Open API",
       descricao:
-        "GraphQL oficial (productOfferV2 e shopeeOfferV2) com AppID e Secret. Libere em Shopee Afiliados → Open API.",
-      acao: "link" as const,
+        "Busca produtos com preço, desconto, vendas e nota, já com o seu link de afiliado. Você escolhe a palavra-chave e os filtros. O AppID e a Secret ficam em Contas de Afiliado.",
+      acao: "shopee" as const,
     },
     {
       id: "amazon",
@@ -270,6 +283,13 @@ export default function FontesPage() {
         setAwinConectada(true);
       }
     }
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/afiliados/shopee")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { configurado?: boolean } | null) => setShopeeChave(Boolean(d?.configurado)))
+      .catch(() => setShopeeChave(null));
   }, []);
 
   useEffect(() => {
@@ -391,6 +411,36 @@ export default function FontesPage() {
       await carregar();
     } finally {
       setSalvandoAwin(false);
+    }
+  }
+
+  async function criarFonteShopee(e: React.FormEvent) {
+    e.preventDefault();
+    setSalvandoShopee(true);
+    try {
+      const url = urlFonteShopee({
+        q: shopeeBusca.trim(),
+        ordem: shopeeOrdem,
+        descontoMin: Math.max(0, Number(shopeeDesconto) || 0),
+        vendasMin: Math.max(0, Number(shopeeVendas) || 0),
+        notaMin: Math.max(0, Math.min(5, Number(shopeeNota) || 0)),
+        lojas: shopeeLojas,
+      });
+      const res = await fetch("/api/fontes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nome: shopeeNome.trim() || "Shopee · Ofertas", tipo: "rss", url, intervalo_min: 60 }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { ja_existia?: boolean };
+      setGavetaShopee(false);
+      setAviso(
+        d.ja_existia
+          ? "Já existe uma fonte da Shopee com esses mesmos filtros. Ela foi reativada."
+          : "Fonte da Shopee criada. Clique em Importar agora para buscar as primeiras ofertas."
+      );
+      await carregar();
+    } finally {
+      setSalvandoShopee(false);
     }
   }
 
@@ -834,6 +884,15 @@ export default function FontesPage() {
                       <KeyRound className="h-3 w-3" />
                       <span>{api.conectada ? "Editar chave" : "Conectar chave"}</span>
                     </button>
+                  ) : api.acao === "shopee" ? (
+                    <button
+                      type="button"
+                      onClick={() => setGavetaShopee(true)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-fogo hover:underline"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Criar fonte de ofertas</span>
+                    </button>
                   ) : (
                     <Link
                       href="/marcas"
@@ -1037,6 +1096,80 @@ export default function FontesPage() {
           >
             <Shield className="h-4 w-4" />
             <span>{salvandoAwin ? "Salvando..." : "Salvar e ativar Awin"}</span>
+          </button>
+        </form>
+      </Gaveta>
+
+      {/* GAVETA: FONTE DE OFERTAS DA SHOPEE */}
+      <Gaveta
+        aberta={gavetaShopee}
+        onFechar={() => setGavetaShopee(false)}
+        titulo="Fonte de ofertas da Shopee"
+        subtitulo="Busca na Open API de afiliados, com o seu link e os filtros que você escolher."
+      >
+        <form onSubmit={criarFonteShopee} className="space-y-4">
+          {shopeeChave === false && (
+            <p className="rounded-[10px] border border-linha bg-fundo p-3 text-xs text-tinta-2">
+              Falta o AppID e a Secret da Shopee. Coloque em{" "}
+              <Link href="/marcas" className="font-semibold text-fogo hover:underline">
+                Contas de Afiliado
+              </Link>{" "}
+              antes de importar.
+            </p>
+          )}
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-tinta-2">Nome da fonte</label>
+            <input value={shopeeNome} onChange={(e) => setShopeeNome(e.target.value)} className="campo" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-tinta-2">Palavra-chave (opcional)</label>
+            <input
+              value={shopeeBusca}
+              onChange={(e) => setShopeeBusca(e.target.value)}
+              placeholder="Ex: air fryer. Vazio = os mais bem colocados"
+              className="campo"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-tinta-2">Ordenar por</label>
+            <select value={shopeeOrdem} onChange={(e) => setShopeeOrdem(e.target.value as OrdemShopee)} className="campo">
+              <option value="vendas">Mais vendidos</option>
+              <option value="comissao">Maior comissão</option>
+              <option value="relevancia">Relevância</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-tinta-2">Desconto mín. (%)</label>
+              <input type="number" min={0} max={95} value={shopeeDesconto} onChange={(e) => setShopeeDesconto(e.target.value)} className="campo" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-tinta-2">Vendas mín.</label>
+              <input type="number" min={0} value={shopeeVendas} onChange={(e) => setShopeeVendas(e.target.value)} className="campo" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-tinta-2">Nota mín.</label>
+              <input type="number" min={0} max={5} step={0.1} value={shopeeNota} onChange={(e) => setShopeeNota(e.target.value)} className="campo" />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-tinta-2">Lojas</label>
+            <select value={shopeeLojas} onChange={(e) => setShopeeLojas(e.target.value as LojasShopee)} className="campo">
+              <option value="boas">Oficiais e preferidas</option>
+              <option value="oficiais">Só oficiais</option>
+              <option value="todas">Todas</option>
+            </select>
+            <p className="mt-1 text-[11px] text-tinta-3">
+              Entram até 10 ofertas novas por rodada. O desconto é o que o anúncio informa; vendas e nota ajudam a separar o inflado.
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={salvandoShopee}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-acao text-sm font-semibold text-acao-texto hover:bg-acao-forte disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{salvandoShopee ? "Criando..." : "Criar fonte"}</span>
           </button>
         </form>
       </Gaveta>
