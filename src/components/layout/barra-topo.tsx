@@ -14,6 +14,7 @@ const TELAS: Array<[string, string]> = [
   ["/fila", "Esteira & Fila"],
   ["/fila/redes", "Regras das redes"],
   ["/cascata", "Meus Grupos"],
+  ["/seguranca", "Segurança dos Grupos"],
   ["/agendador", "Agendador de Mensagens"],
   ["/redes", "Outras Redes"],
   ["/rastreamento", "Rastreamento"],

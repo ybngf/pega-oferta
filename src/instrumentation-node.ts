@@ -4,6 +4,7 @@ import { religarLinksSemLoja } from "./lib/religar-links";
 import { sincronizarMembrosCascata } from "./lib/cascata-membros";
 import { processarAgendadas } from "./lib/agendador";
 import { completarFotosDasOfertas } from "./lib/completar-fotos";
+import { processarFilaSeg } from "./lib/seguranca";
 
 // Prepara grupos/nichos e liga as fontes por nicho na primeira vez
 try {
@@ -69,4 +70,12 @@ if (!g.__fotosTimer) {
   g.__fotosTimer = setInterval(() => {
     completarFotosDasOfertas().catch(() => {});
   }, 15_000);
+}
+
+// Seguranca dos grupos: fila de acoes, uma por vez e com atraso aleatorio entre elas
+const gSeg = globalThis as typeof globalThis & { __segTimer?: ReturnType<typeof setInterval> };
+if (!gSeg.__segTimer) {
+  gSeg.__segTimer = setInterval(() => {
+    processarFilaSeg().catch(() => {});
+  }, 1_000);
 }

@@ -31,6 +31,7 @@ import {
   MessageCircle,
   Send,
   Share2,
+  ShieldCheck,
   UserCog,
   X,
 } from "lucide-react";
@@ -379,6 +380,13 @@ export function Sidebar({
           href: "/cascata",
           label: "Meus Grupos",
           icon: GitBranch,
+          corBg: "var(--sec-grupos-bg)",
+          corFg: "var(--sec-grupos-fg)",
+        },
+        {
+          href: "/seguranca",
+          label: "Segurança",
+          icon: ShieldCheck,
           corBg: "var(--sec-grupos-bg)",
           corFg: "var(--sec-grupos-fg)",
         },

@@ -32,6 +32,7 @@ import makeWASocket, {
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import QRCode from "qrcode";
+import { criarSeguranca, type Papel } from "./seguranca.js";
 
 const HOST = process.env.WHATSAPP_HOST || "127.0.0.1";
 const PORT = Number(process.env.WHATSAPP_PORT) || 4320;
@@ -99,11 +100,17 @@ interface GrupoInfo {
   instancia: string;
   instancia_nome: string;
   numero: string | null;
+  so_admins_enviam: boolean;
+  so_admins_editam: boolean;
+  so_admins_adicionam: boolean;
+  aprovacao_entrada: boolean;
 }
 
 interface InstanciaWa {
   id: string;
   nome: string;
+  /** "scout" = olheira: so observa; nunca envia, espelha nem aparece na lista de grupos. */
+  papel: Papel;
   sessaoDir: string;
   sock: WASocket | null;
   estado: Estado;
@@ -166,6 +173,7 @@ function criarRegistroInstancia(id: string, nome?: string): InstanciaWa {
   const inst: InstanciaWa = {
     id,
     nome: nome?.trim() || (id === "principal" ? "WhatsApp Principal" : `WhatsApp ${instancias.size + 1}`),
+    papel: "normal",
     sessaoDir: dirDaInstancia(id),
     sock: null,
     estado: "desconectado",
@@ -192,10 +200,13 @@ function carregarInstanciasSalvas() {
       const parsed = JSON.parse(fsSync.readFileSync(INSTANCIAS_FILE, "utf8")) as Array<{
         id: string;
         nome: string;
+        papel?: Papel;
       }>;
       if (Array.isArray(parsed)) {
         for (const item of parsed) {
-          if (item?.id) criarRegistroInstancia(item.id, item.nome);
+          if (!item?.id) continue;
+          const inst = criarRegistroInstancia(item.id, item.nome);
+          if (item.papel === "scout" && item.id !== "principal") inst.papel = "scout";
         }
       }
     }
@@ -205,7 +216,7 @@ function carregarInstanciasSalvas() {
 }
 
 async function salvarInstancias() {
-  const lista = Array.from(instancias.values()).map((i) => ({ id: i.id, nome: i.nome }));
+  const lista = Array.from(instancias.values()).map((i) => ({ id: i.id, nome: i.nome, papel: i.papel }));
   await fs.writeFile(INSTANCIAS_FILE, JSON.stringify(lista, null, 2), "utf8");
 }
 
@@ -450,6 +461,10 @@ async function atualizarCacheGrupos(inst: InstanciaWa, forcar = false): Promise<
             instancia: inst.id,
             instancia_nome: inst.nome,
             numero: inst.numero,
+            so_admins_enviam: Boolean(g.announce),
+            so_admins_editam: Boolean(g.restrict),
+            so_admins_adicionam: !g.memberAddMode,
+            aprovacao_entrada: Boolean(g.joinApprovalMode),
           };
         })
         .sort((a, b) => Number(b.souAdmin) - Number(a.souAdmin) || b.participantes - a.participantes);
@@ -642,7 +657,10 @@ async function conectarInstancia(id = "principal", nome?: string) {
       }
     });
 
+    seguranca.ligar(inst, s);
+
     s.ev.on("messaging-history.set", async ({ messages }) => {
+      if (inst.papel === "scout") return;
       for (const msg of messages || []) {
         const msgId = msg.key?.id;
         const jid = msg.key?.remoteJid || "";
@@ -664,6 +682,7 @@ async function conectarInstancia(id = "principal", nome?: string) {
     });
 
     s.ev.on("messages.upsert", async ({ messages, type }) => {
+      if (inst.papel === "scout") return;
       for (const msg of messages) {
         const msgId = msg.key.id;
         if (!msgId || enviadosIds.has(msgId)) continue;
@@ -714,6 +733,7 @@ function resumirInstancia(i: InstanciaWa) {
     id: i.id,
     nome: i.nome,
     estado: i.estado,
+    papel: i.papel,
     qr: i.qrDataUrl,
     numero: i.numero,
     grupos_count: i.gruposCache.length,
@@ -740,11 +760,11 @@ function resolverInstanciaParaEnvio(idDesejado?: string): InstanciaWa | undefine
   if (idDesejado && instancias.has(idDesejado)) {
     const chosen = instancias.get(idDesejado)!;
     // Numero escolhido caiu: NAO manda por outro numero (ele pode nem estar no grupo)
-    return chosen.sock && chosen.estado === "conectado" ? chosen : undefined;
+    return chosen.papel !== "scout" && chosen.sock && chosen.estado === "conectado" ? chosen : undefined;
   }
   const principal = instancias.get("principal");
   if (principal?.sock && principal.estado === "conectado") return principal;
-  return Array.from(instancias.values()).find((i) => i.sock && i.estado === "conectado");
+  return Array.from(instancias.values()).find((i) => i.papel !== "scout" && i.sock && i.estado === "conectado");
 }
 
 async function lerJson(req: http.IncomingMessage): Promise<Record<string, unknown>> {
@@ -919,7 +939,7 @@ const server = http.createServer(async (req, res) => {
 
       if (instParam && instParam !== "todas") {
         const inst = instancias.get(instParam);
-        if (!inst || !inst.sock || inst.estado !== "conectado") {
+        if (!inst || inst.papel === "scout" || !inst.sock || inst.estado !== "conectado") {
           return responder(res, 200, { grupos: [] });
         }
         const grupos = await atualizarCacheGrupos(inst, forcar);
@@ -928,7 +948,7 @@ const server = http.createServer(async (req, res) => {
 
       // Sem parametro ou "todas": junta grupos de todas as instancias conectadas (principal primeiro)
       const conectadas = Array.from(instancias.values()).filter(
-        (i) => i.sock && i.estado === "conectado"
+        (i) => i.papel !== "scout" && i.sock && i.estado === "conectado"
       );
       if (conectadas.length === 0) {
         return responder(res, 200, { grupos: [] });
@@ -945,6 +965,25 @@ const server = http.createServer(async (req, res) => {
         }
       }
       return responder(res, 200, { grupos });
+    }
+
+    if (req.method === "GET" && rota === "/seguranca-estado") {
+      return responder(res, 200, await seguranca.estado());
+    }
+
+    if (req.method === "POST" && rota === "/grupo-acao") {
+      await seguranca.executar(await lerJson(req));
+      return responder(res, 200, { ok: true });
+    }
+
+    if (req.method === "POST" && rota === "/papel") {
+      const body = await lerJson(req);
+      const inst = instancias.get(String(body.instancia || ""));
+      if (!inst) return responder(res, 404, { erro: "Conta nao encontrada." });
+      if (inst.id === "principal") return responder(res, 400, { erro: "A conta principal nao pode ser a olheira." });
+      inst.papel = body.papel === "scout" ? "scout" : "normal";
+      await salvarInstancias();
+      return responder(res, 200, { ok: true });
     }
 
     if (req.method === "GET" && rota === "/convite") {
@@ -1047,6 +1086,14 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     responder(res, 500, { erro: err instanceof Error ? err.message : "Erro interno" });
   }
+});
+
+const seguranca = criarSeguranca({
+  contas: () => Array.from(instancias.values()),
+  grupos: (conta) => atualizarCacheGrupos(instancias.get(conta.id)!),
+  appUrl: APP_URL,
+  cabecalhos: CABECALHOS_PAINEL,
+  logger,
 });
 
 // A biblioteca do WhatsApp as vezes solta um erro fora de qualquer try (ex.: consulta que estava
