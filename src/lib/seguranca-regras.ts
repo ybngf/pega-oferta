@@ -55,6 +55,18 @@ export function normalizarTelefone(entrada: string | null | undefined): string {
   return `+${ajustarNonoDigito(d)}`;
 }
 
+/** Lista de numeros digitada pela pessoa (separados por virgula, ponto e virgula ou linha). */
+export function lerTelefones(texto: string | null | undefined): { telefones: string[]; invalidos: string[] } {
+  const telefones = new Set<string>();
+  const invalidos: string[] = [];
+  for (const parte of String(texto || "").split(/[,;\n]+/).map((p) => p.trim()).filter(Boolean)) {
+    const n = normalizarTelefone(parte);
+    if (n.length > 10) telefones.add(n); // "+" e pelo menos 10 digitos: sem DDD nao serve
+    else invalidos.push(parte);
+  }
+  return { telefones: [...telefones], invalidos };
+}
+
 export function mesmoTelefone(a: string | null | undefined, b: string | null | undefined): boolean {
   const x = normalizarTelefone(a);
   return Boolean(x) && x === normalizarTelefone(b);

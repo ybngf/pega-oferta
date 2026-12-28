@@ -33,7 +33,7 @@ interface Config {
   pico: { entradas: number; minutos: number; estrangeiros: number; grupos: number; acao: string };
   atraso_min: number;
   atraso_max: number;
-  alertas: { telegram_conexao_id: string; webhook_url: string; whatsapp_numero: string };
+  alertas: { whatsapp_numero: string };
   olheira: { blacklist_auto: boolean; apagar: boolean; remover: boolean };
 }
 interface Regra {
@@ -54,7 +54,6 @@ interface Dados {
   regras: Regra[];
   config: Config;
   resumo: { protegidos: number; bloqueadas_7d: number; incidentes_7d: number };
-  telegrams: Array<{ id: string; nome: string }>;
 }
 interface Tarefa {
   id: string;
@@ -642,19 +641,9 @@ function Configuracoes({ dados, agir }: { dados: Dados; agir: Agir }) {
       </div>
 
       <div className={`${caixa} space-y-3`}>
-        <p className="text-sm font-semibold text-tinta">Alertas</p>
-        <div className="flex flex-wrap gap-2">
-          <select className={campo} value={c.alertas.telegram_conexao_id} onChange={(e) => setC({ ...c, alertas: { ...c.alertas, telegram_conexao_id: e.target.value } })}>
-            <option value="">Sem Telegram</option>
-            {dados.telegrams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.nome}
-              </option>
-            ))}
-          </select>
-          <input className={campo} placeholder="URL do webhook" value={c.alertas.webhook_url} onChange={(e) => setC({ ...c, alertas: { ...c.alertas, webhook_url: e.target.value } })} />
-          <input className={campo} placeholder="WhatsApp do operador" value={c.alertas.whatsapp_numero} onChange={(e) => setC({ ...c, alertas: { ...c.alertas, whatsapp_numero: e.target.value } })} />
-        </div>
+        <p className="text-sm font-semibold text-tinta">Alertas pelo WhatsApp</p>
+        <p className="text-sm text-tinta-3">Números que recebem o aviso, com DDD. Para mais de um, separe por vírgula.</p>
+        <input className={`${campo} w-full`} placeholder="11 99999-0000, 21 98888-0000" value={c.alertas.whatsapp_numero} onChange={(e) => setC({ ...c, alertas: { whatsapp_numero: e.target.value } })} />
       </div>
 
       <div className="flex flex-wrap gap-2">

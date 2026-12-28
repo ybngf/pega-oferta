@@ -2,15 +2,15 @@
  * Fila de acoes nos grupos (com atraso anti-ban), decisoes sobre entradas, olheira e alertas.
  * As regras puras ficam em seguranca-regras; o banco em seguranca-db.
  */
-import { gerarId, getDb, type Conexao } from "./db";
+import { gerarId, getDb } from "./db";
 import { cabecalhosWhatsapp } from "./segredo-interno";
-import { fetchConexao } from "./rede-segura";
 import {
   analisarPico,
   avaliarPessoa,
   ddiDe,
   erroDefinitivo,
   esperaRetry,
+  lerTelefones,
   normalizarTelefone,
   regraValendo,
   sorteiaAtraso,
@@ -149,7 +149,7 @@ export async function processarFilaSeg(): Promise<void> {
     if (t.evento_id && status !== "pendente") {
       atualizarEvento(t.evento_id, status === "ok" ? RESULTADO_OK[t.acao] || "feito" : "falhou");
       if (status === "erro") {
-        await alertar(`Falha ao executar "${t.acao}" num grupo: ${erro}. Precisa de intervencao manual.`, { grupo: t.jid });
+        await alertar(`Falha ao executar "${t.acao}" num grupo: ${erro}. Precisa de intervencao manual.`);
       }
     }
     const cfg = lerConfigSeg();
@@ -161,53 +161,16 @@ export async function processarFilaSeg(): Promise<void> {
 
 // ---------- Alertas ----------
 
-/** Manda o alerta em todos os canais configurados. Nunca registra token nem URL em log. */
-export async function alertar(texto: string, dados: Record<string, unknown> = {}): Promise<string[]> {
-  const { alertas } = lerConfigSeg();
-  const falhas: string[] = [];
+/** Manda o alerta pelo WhatsApp para cada numero cadastrado. Nunca registra o numero inteiro em log. */
+export async function alertar(texto: string): Promise<string[]> {
   const mensagem = `🚨 Pega Oferta · Segurança\n${texto}`;
-  const tentar = async (canal: string, fn: () => Promise<unknown>) => {
+  const falhas: string[] = [];
+  for (const numero of lerTelefones(lerConfigSeg().alertas.whatsapp_numero).telefones) {
     try {
-      await fn();
-    } catch {
-      falhas.push(canal);
+      await chamarWa("/enviar", { destino: numero.replace(/\D/g, ""), texto: mensagem, conferir: true });
+    } catch (e) {
+      falhas.push(`final ${numero.slice(-4)} (${e instanceof Error ? e.message : "falhou"})`);
     }
-  };
-  const ok = (r: Response) => {
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  };
-  if (alertas.telegram_conexao_id) {
-    const c = getDb()
-      .prepare("SELECT * FROM conexoes WHERE id = ? AND tipo = 'telegram'")
-      .get(alertas.telegram_conexao_id) as Conexao | undefined;
-    await tentar("Telegram", async () => {
-      if (!c?.token || !c.destino) throw new Error("sem conexao");
-      ok(
-        await fetch(`https://api.telegram.org/bot${c.token}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: c.destino, text: mensagem }),
-          signal: AbortSignal.timeout(15_000),
-        })
-      );
-    });
-  }
-  if (alertas.webhook_url) {
-    await tentar("webhook", async () =>
-      ok(
-        await fetchConexao(alertas.webhook_url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mensagem, ...dados }),
-          signal: AbortSignal.timeout(15_000),
-        })
-      )
-    );
-  }
-  if (alertas.whatsapp_numero) {
-    await tentar("WhatsApp", () =>
-      chamarWa("/enviar", { destino: alertas.whatsapp_numero.replace(/\D/g, ""), texto: mensagem })
-    );
   }
   if (falhas.length) console.log(`[seguranca] alerta nao saiu por: ${falhas.join(", ")}`);
   return falhas;
@@ -292,7 +255,7 @@ async function tratarEntradas(ev: EventoWa) {
       enfileirar([{ jid: ev.grupo, nome, acao: "remover", dados: { participante: pessoa }, evento_id: id }]);
     }
     if (cfg.acao_entrada.includes("avisar")) {
-      await alertar(`${p.quem} entrou em "${nome}" e viola uma regra (${aval.motivo}).`, { grupo: ev.grupo });
+      await alertar(`${p.quem} entrou em "${nome}" e viola uma regra (${aval.motivo}).`);
     }
   }
   await checarPico();
@@ -349,7 +312,7 @@ async function checarPico() {
       ])
     );
   }
-  await alertar(`Possivel ataque: ${pico.motivo}.`, { grupos: pico.grupos });
+  await alertar(`Possivel ataque: ${pico.motivo}.`);
 }
 
 /** A olheira viu mensagem de quem nao e admin num grupo fechado. */
@@ -402,8 +365,7 @@ async function tratarIncidente(ev: EventoWa) {
   atualizarEvento(id, manual ? "precisa de voce" : "resolvido");
   await alertar(
     `INCIDENTE CRITICO em "${nome}": ${p.quem} mandou mensagem num grupo so de admins.\n${passos.join("\n")}` +
-      (manual ? "\n⚠️ PRECISA DE INTERVENCAO MANUAL: confira o grupo (se preciso, promova a olheira por um momento para ver a mensagem)." : ""),
-    { grupo: ev.grupo, evento: id }
+      (manual ? "\n⚠️ PRECISA DE INTERVENCAO MANUAL: confira o grupo (se preciso, promova a olheira por um momento para ver a mensagem)." : "")
   );
 }
 

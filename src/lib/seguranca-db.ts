@@ -2,7 +2,7 @@
 import { gerarId } from "./db";
 import { getDbV4 } from "./db-v4";
 import {
-  lerDdis,
+  lerDdis, lerTelefones,
   lidDoJid,
   normalizarTelefone,
   type ConfigPico,
@@ -20,7 +20,7 @@ export interface ConfigSeguranca {
   pico: ConfigPico & { acao: "alertar" | "aprovacao" | "aprovacao_link" };
   atraso_min: number;
   atraso_max: number;
-  alertas: { telegram_conexao_id: string; webhook_url: string; whatsapp_numero: string };
+  alertas: { whatsapp_numero: string }; // um ou mais, separados por virgula
   olheira: { blacklist_auto: boolean; apagar: boolean; remover: boolean };
 }
 
@@ -32,7 +32,7 @@ const PADRAO: ConfigSeguranca = {
   pico: { entradas: 20, minutos: 10, estrangeiros: 5, grupos: 2, acao: "alertar" },
   atraso_min: 2,
   atraso_max: 5,
-  alertas: { telegram_conexao_id: "", webhook_url: "", whatsapp_numero: "" },
+  alertas: { whatsapp_numero: "" },
   olheira: { blacklist_auto: false, apagar: false, remover: false },
 };
 
@@ -177,9 +177,7 @@ export function salvarConfigSeg(entrada: Record<string, unknown>): ConfigSeguran
     atraso_min: num(e.atraso_min, 2, 1, 600),
     atraso_max: num(e.atraso_max, 5, 1, 600),
     alertas: {
-      telegram_conexao_id: String(e.alertas?.telegram_conexao_id || "").slice(0, 80),
-      webhook_url: String(e.alertas?.webhook_url || "").trim().slice(0, 500),
-      whatsapp_numero: normalizarTelefone(e.alertas?.whatsapp_numero),
+      whatsapp_numero: lerTelefones(e.alertas?.whatsapp_numero).telefones.join(", "),
     },
     olheira: {
       blacklist_auto: e.olheira?.blacklist_auto === true,

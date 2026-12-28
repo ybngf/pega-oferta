@@ -13,6 +13,7 @@ import {
   salvarGrupoSeg,
 } from "@/lib/seguranca-db";
 import { ACOES_LOTE, alertar, cancelarLote, chamarWa, enfileirar, regrasComSituacao, tarefasDoLote } from "@/lib/seguranca";
+import { lerTelefones } from "@/lib/seguranca-regras";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,6 @@ export async function GET(req: Request) {
     regras: regrasComSituacao(),
     config: lerConfigSeg(),
     resumo: resumoSeguranca(),
-    telegrams: getDb().prepare("SELECT id, nome FROM conexoes WHERE tipo = 'telegram' ORDER BY criado_em").all(),
   });
 }
 
@@ -97,6 +97,10 @@ export async function POST(req: Request) {
       auditar("Numero retirado das listas");
       return NextResponse.json({ ok: true });
     case "config":
+      {
+        const { invalidos } = lerTelefones((b.config as { alertas?: { whatsapp_numero?: string } })?.alertas?.whatsapp_numero);
+        if (invalidos.length) return erro(`Numero invalido: ${invalidos.join(", ")}. Use DDD + numero e separe por virgula.`);
+      }
       auditar("Configuracoes de seguranca alteradas");
       return NextResponse.json({ config: salvarConfigSeg((b.config || {}) as Record<string, unknown>) });
     case "papel":
@@ -107,6 +111,7 @@ export async function POST(req: Request) {
         return erro(e instanceof Error ? e.message : "Falhou.", 502);
       }
     case "testar_alerta": {
+      if (!lerConfigSeg().alertas.whatsapp_numero) return erro("Informe e salve pelo menos um numero.");
       const falhas = await alertar("Teste de alerta.");
       return falhas.length ? erro(`Nao saiu por: ${falhas.join(", ")}`, 502) : NextResponse.json({ ok: true });
     }

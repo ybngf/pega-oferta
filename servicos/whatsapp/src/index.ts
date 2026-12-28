@@ -1053,9 +1053,15 @@ const server = http.createServer(async (req, res) => {
       if (!destinoRaw || !texto) {
         return responder(res, 400, { erro: "Informe destino e texto." });
       }
-      const jid = destinoRaw.includes("@")
+      let jid = destinoRaw.includes("@")
         ? destinoRaw
         : `${destinoRaw.replace(/\D/g, "")}@s.whatsapp.net`;
+      // "conferir": pergunta ao WhatsApp o endereco certo (celular BR antigo nao leva o 9)
+      if (body.conferir === true && !destinoRaw.includes("@")) {
+        const [achado] = (await inst.sock.onWhatsApp(destinoRaw.replace(/\D/g, ""))) || [];
+        if (!achado?.exists) return responder(res, 404, { erro: "numero sem WhatsApp" });
+        jid = achado.jid;
+      }
 
       let sent;
       if (imagemBase64) {

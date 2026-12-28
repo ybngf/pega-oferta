@@ -8,6 +8,7 @@ import {
   erroDefinitivo,
   esperaRetry,
   lerDdis,
+  lerTelefones,
   mesmoTelefone,
   normalizarTelefone,
   sorteiaAtraso,
@@ -111,4 +112,11 @@ test("fila: atraso dentro da faixa, backoff crescente e erro sem volta", () => {
   assert.ok(erroDefinitivo("not-authorized"));
   assert.ok(erroDefinitivo("A conta nao e admin deste grupo"));
   assert.equal(erroDefinitivo("Timed Out"), false);
+});
+
+test("lerTelefones: varios numeros, sem repetir, apontando os invalidos", () => {
+  const r = lerTelefones("(11) 99999-0000, +55 11 99999-0000; +1 415 555 2671\n99999-0000");
+  assert.deepEqual(r.telefones, ["+5511999990000", "+14155552671"]);
+  assert.deepEqual(r.invalidos, ["99999-0000"]);
+  assert.deepEqual(lerTelefones(""), { telefones: [], invalidos: [] });
 });
